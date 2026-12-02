@@ -22,4 +22,4 @@ SQLite 以只读方式打开，缺库与读取故障不显示为零流量。在�
 
 服务只提供构建目录中的 `index.html`、`assets/app.js`、`assets/index.css`、`logo.png`、`favicon.svg` 和 `LICENSE.txt`。这六个文件都应存在。前端沿用原有的同源只读接口和账号数据范围。
 
-本私有仓库的 `private/snowluma-webui` 分支单独备份了所有者自用的 SnowLuma 网页源码与原许可。要在新机器恢复，从本仓库检出该分支到另一个目录，运行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm build`，然后在 `main` 的工作目录用 `--ui-dir` 指向生成的 `dist`。两个分支都不包含实号配置或消息数据库。
+在新机器上直接运行 `pnpm console` 即可使用内置界面。若要沿用自己的前端，请在本机准备好构建目录，并用 `--ui-dir` 指向它。
