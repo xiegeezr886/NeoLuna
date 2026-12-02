@@ -1,0 +1,17 @@
+{
+  "comment": "read-only battery: lists, requests, QQ space feed, then per-group info, notices, essence, members, files",
+  "steps": [
+    { "action": "neoluna_get_capabilities" },
+    { "action": "get_friend_list" },
+    { "action": "get_group_list", "keep": ["group_id", "member_count"] },
+    { "action": "get_friend_requests" },
+    { "action": "get_group_requests" },
+    { "action": "get_stranger_info", "foreach": "friends", "limit": 2 },
+    { "action": "get_qzone_msg_list", "params": { "num": 5 } },
+    { "action": "get_group_info", "foreach": "groups" },
+    { "action": "_get_group_notice", "foreach": "groups" },
+    { "action": "get_essence_msg_list", "foreach": "groups" },
+    { "action": "get_group_member_list", "foreach": "groups" },
+    { "action": "get_group_root_files", "foreach": "groups" }
+  ]
+}

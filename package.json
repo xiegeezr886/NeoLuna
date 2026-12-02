@@ -1,0 +1,23 @@
+{
+  "name": "neoluna",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "description": "External personal-account protocol exploration with a OneBot v11 gateway",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "start": "node src/cli.js",
+    "demo": "node scripts/demo.js",
+    "doctor": "node scripts/doctor.js",
+    "probe:signer": "node scripts/probe-signer.js",
+    "inspect:profile": "node scripts/inspect-signing-profile.js",
+    "list:actions": "node scripts/list-actions.js",
+    "check:config": "node src/cli.js --check",
+    "test:live": "node scripts/live-test.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "@acidify/core": "1.7.3",
+    "ws": "8.23.1"
+  }
+}

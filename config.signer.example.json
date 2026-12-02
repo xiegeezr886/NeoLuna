@@ -1,0 +1,10 @@
+{
+  "appInfoPath": "data/acidify/appinfo.json",
+  "signer": {
+    "url": "http://127.0.0.1:8081/",
+    "format": "legacy",
+    "protocolVersion": "REPLACE_WITH_VERIFIED_MATCHING_VERSION",
+    "timeoutMs": 5000,
+    "unsignedCommands": []
+  }
+}

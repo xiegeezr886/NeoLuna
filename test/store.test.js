@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { Store, SessionVault } from '../src/store.js';
+import { temporary } from './helpers.js';
+
+const ref = { scene: 'private', peer: '2', sender: '2', sequence: '9007199254740993', time: 100,
+  message: [{ type: 'text', data: { text: 'hi' } }], meta: { messageUid: 18446744073709551615n } };
+
+test('mapping preserves uint64, deduplicates, survives restart and isolates accounts', t => {
+  const path = join(temporary(t), 'messages.sqlite');
+  let store = new Store(path, 'mock:1');
+  const id = store.saveMessage(ref);
+  assert.equal(store.saveMessage({ ...ref, meta: { random: 42 } }), id);
+  assert.equal(store.getMessage(id).meta.messageUid, '18446744073709551615');
+  assert.equal(store.getMessage(id).meta.random, 42);
+  store.close(); store = new Store(path, 'mock:1');
+  assert.equal(store.getMessage(id).sequence, ref.sequence);
+  assert.ok(store.saveMessage({ ...ref, time: 101 }) > id);
+  store.close(); store = new Store(path, 'acidify:1');
+  assert.throws(() => store.getMessage(id), { code: 'MESSAGE_NOT_FOUND' });
+  store.close();
+});
+test('message and event persist atomically; duplicate push adds no second event', () => {
+  const store = new Store(':memory:', '1');
+  assert.throws(() => store.receive(ref, () => { throw new Error('bad conversion'); }));
+  assert.equal(store.db.prepare('SELECT COUNT(*) n FROM messages').get().n, 0);
+  store.receive(ref, message_id => ({ message_id }));
+  store.receive(ref, message_id => ({ message_id }));
+  assert.equal(store.db.prepare('SELECT COUNT(*) n FROM outbox').get().n, 1);
+  store.markSent(store.pending().id); assert.equal(store.pending(), undefined);
+  store.close();
+});
+test('int32 exhaustion fails without wrapping or reusing IDs', () => {
+  const store = new Store(':memory:', '1'); store.saveMessage(ref);
+  store.db.prepare("UPDATE sqlite_sequence SET seq=2147483647 WHERE name='messages'").run();
+  assert.throws(() => store.saveMessage({ ...ref, time: 102 }), { code: 'ID_EXHAUSTED' });
+  store.close();
+});
+test('unfinished side effects become unknown after restart, not retried', t => {
+  const path = join(temporary(t), 'messages.sqlite');
+  let store = new Store(path, '1'); const id = store.startAction('send_msg'); store.close();
+  store = new Store(path, '1');
+  assert.equal(store.db.prepare('SELECT state FROM actions WHERE id=?').get(id).state, 'unknown'); store.close();
+});
+test('session snapshots have monotonic revisions and last committed state after restart', t => {
+  const path = join(temporary(t), 'credentials.sqlite');
+  let vault = new SessionVault(path);
+  assert.equal(vault.save('1', '{"ticket":"first"}'), 1);
+  assert.equal(vault.save('1', '{"ticket":"second"}'), 2);
+  vault.close(); vault = new SessionVault(path);
+  assert.equal(vault.read('1').snapshot, '{"ticket":"second"}');
+  assert.equal(vault.save('1', '{}'), 3); vault.close();
+});

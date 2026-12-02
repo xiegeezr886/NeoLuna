@@ -1,0 +1,12 @@
+{
+  "backend": "mock",
+  "account": "10001",
+  "dataDir": "data/mock",
+  "reverseWs": {
+    "url": "ws://127.0.0.1:6700/onebot/v11/ws",
+    "tokenEnv": "NEOLUNA_ONEBOT_TOKEN",
+    "token": "neoluna-local-demo-only",
+    "heartbeatMs": 15000,
+    "reconnectMs": 3000
+  }
+}

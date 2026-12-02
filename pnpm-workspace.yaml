@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@acidify/core@1.7.3'

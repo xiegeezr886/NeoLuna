@@ -1,0 +1,23 @@
+{
+  "backend": "acidify",
+  "account": "REPLACE_WITH_YOUR_QQ_NUMBER",
+  "dataDir": "data/acidify",
+  "scripts": [],
+  "reverseWs": {
+    "url": "ws://127.0.0.1:6700/onebot/v11/ws",
+    "tokenEnv": "NEOLUNA_ONEBOT_TOKEN",
+    "heartbeatMs": 15000,
+    "reconnectMs": 3000
+  },
+  "acidify": {
+    "loginTimeoutMs": 180000,
+    "appInfoPath": "data/acidify/appinfo.json",
+    "signer": {
+      "url": "http://127.0.0.1:8081/",
+      "format": "legacy",
+      "protocolVersion": "REPLACE_WITH_VERIFIED_MATCHING_VERSION",
+      "timeoutMs": 5000,
+      "unsignedCommands": []
+    }
+  }
+}

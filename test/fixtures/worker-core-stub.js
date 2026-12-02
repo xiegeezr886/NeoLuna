@@ -1,0 +1,61 @@
+// Loaded only through test fork options, never through production configuration.
+// Replaces the Bot factory in a dedicated subprocess so lifecycle tests cannot log in.
+import * as core from '@acidify/core';
+
+core.Bot.create = (_app, session, signer) => {
+  const handlers = {};
+  const mode = process.env.NEOLUNA_TEST_WORKER_MODE;
+  let groupName = 'before', approvals = 0;
+  const bot = {
+    isLoggedIn: false,
+    get uin() { return session.uin; },
+    onSessionStoreUpdated(fn) { handlers.session = fn; },
+    onQRCodeGenerated(fn) { handlers.qr = fn; },
+    onQRCodeStateQuery(fn) { handlers.qrState = fn; },
+    onBotOffline(fn) { handlers.offline = fn; },
+    onMessageReceive(fn) { handlers.message = fn; },
+    onFriendRequest(fn) { handlers.friendRequest = fn; },
+    onGroupJoinRequest(fn) { handlers.groupRequest = fn; },
+    onGroupMute(fn) { handlers.mute = fn; },
+    async setGroupName(_group, name) { groupName = name; },
+    async getGroup(group) { return { uin: group, name: groupName, memberCount: 2, capacity: 200 }; },
+    async setFriendRequest() { approvals++; },
+    async getFriendRequests() { return [{ initiatorUin: 10002n, initiatorUid: 'u-test', targetUserUin: 10001n, time: 10n, state: { name: 'PENDING' }, comment: 'hello', isFiltered: false }]; },
+    async setGroupRequest() { approvals++; },
+    async setGroupInvitation() { approvals++; },
+    async setGroupMemberMute(group, user, duration) { handlers.mute({ groupUin: group, userUin: user, operatorUin: 10001n, duration }); },
+    async getFriends() {
+      if (mode === 'offline-query') handlers.offline({ reason: 'private account reason' });
+      return mode === 'features' ? [{ uin: 10002n, nickname: 'fixture', remark: String(approvals) }] : [];
+    },
+    async sendFriendMessage(_peer, build) {
+      build({ text() {}, mention() {}, face() {} });
+      if (mode === 'offline-send') handlers.offline({ reason: 'private account reason' });
+      return { sequence: 1n, sendTime: mode === 'bad-send-result' ? 9007199254740993n : 100n };
+    },
+    async login() {
+      handlers.qr({ png: new Int8Array([1, 2, 3]) });
+      if (mode === 'signer-fail') { await signer.sign('test.command', 1, new Int8Array()); return; }
+      if (mode === 'timeout') return new Promise(() => {});
+      if (mode === 'expired-race') throw new Error('二维码已过期');
+      if (mode === 'cancel-race') throw new Error('用户取消了登录');
+      if (mode === 'private-failure') throw new Error('private-session-material');
+      if (mode === 'cancel') {
+        handlers.qrState({ state: { name: 'CANCELLED' } }); return;
+      }
+      session.uin = 10001n; handlers.session({ sessionStore: session });
+      const segment = Object.create(core.BotIncomingSegment.Text.prototype);
+      Object.defineProperty(segment, 'text', { value: 'arrived before login resolved' });
+      handlers.message({ message: { scene: { name: 'FRIEND' }, peerUin: 10002n, senderUin: 10002n,
+        sequence: 1n, timestamp: 100n, clientSequence: 2n, random: 3, messageUid: 18446744073709551615n,
+        segments: { asJsReadonlyArrayView: () => [segment] } } });
+      if (mode === 'offline-login') handlers.offline({ reason: 'private account reason' });
+      if (mode === 'features') {
+        handlers.friendRequest({ initiatorUin: 10002n, initiatorUid: 'u-test', comment: 'hello' });
+        handlers.groupRequest({ groupUin: 20001n, notificationSeq: 9007199254740993n, initiatorUin: 10002n, initiatorUid: 'u-test', comment: 'join', isFiltered: false });
+      }
+      this.isLoggedIn = true;
+    }
+  };
+  return bot;
+};

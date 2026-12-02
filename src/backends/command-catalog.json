@@ -1,0 +1,339 @@
+{
+  "schemaVersion": 1,
+  "coreVersion": "1.7.3",
+  "artifactSha256": "7e940fc47620459e44aa037f3847620a43625eb89c0cdc53c9e71bacaf2bf1de",
+  "sourceCommit": "20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61",
+  "license": "GPL-3.0-only",
+  "profiles": [
+    {
+      "id": "linux-39038-basic",
+      "platform": "linux",
+      "appInfo": {
+        "Os": "Linux",
+        "Kernel": "Linux",
+        "VendorOs": "linux",
+        "CurrentVersion": "3.2.19-39038",
+        "MiscBitmap": 32764,
+        "PtVersion": "2.0.0",
+        "SsoVersion": 19,
+        "PackageName": "com.tencent.qq",
+        "WtLoginSdk": "nt.wtlogin.0.0.1",
+        "AppId": 1600001615,
+        "SubAppId": 537313942,
+        "AppClientVersion": 39038,
+        "MainSigMap": 169742560,
+        "SubSigMap": 0,
+        "NTLoginType": 1
+      }
+    },
+    {
+      "id": "linux-46494-basic",
+      "platform": "linux",
+      "appInfo": {
+        "Os": "Linux",
+        "Kernel": "Linux",
+        "VendorOs": "linux",
+        "CurrentVersion": "3.2.26-46494",
+        "MiscBitmap": 32764,
+        "PtVersion": "2.0.0",
+        "SsoVersion": 19,
+        "PackageName": "com.tencent.qq",
+        "WtLoginSdk": "nt.wtlogin.0.0.1",
+        "AppId": 1600001615,
+        "SubAppId": 537345891,
+        "AppClientVersion": 46494,
+        "MainSigMap": 169742560,
+        "SubSigMap": 0,
+        "NTLoginType": 1
+      }
+    }
+  ],
+  "services": [
+    {
+      "symbol": "TransEmp",
+      "command": "wtlogin.trans_emp",
+      "purpose": "二维码获取与状态查询",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/WtLogin.kt",
+        "line": 78,
+        "sha256": "f1be1805cfb39a19a77faafa8da2cc62e279dfe7c11acc3f941d284d5b961f84"
+      }
+    },
+    {
+      "symbol": "Login",
+      "command": "wtlogin.login",
+      "purpose": "扫码后的登录凭据获取",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/WtLogin.kt",
+        "line": 221,
+        "sha256": "f1be1805cfb39a19a77faafa8da2cc62e279dfe7c11acc3f941d284d5b961f84"
+      }
+    },
+    {
+      "symbol": "KeyExchange",
+      "command": "trpc.login.ecdh.EcdhService.SsoKeyExchange",
+      "purpose": "已有会话失效后的密钥交换",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/KeyExchange.kt",
+        "line": 22,
+        "sha256": "f7db92556cb7949aa7e0c92fb06a88940ea6dd35e50c021a5c464c4819a2c479"
+      }
+    },
+    {
+      "symbol": "EasyLogin",
+      "command": "trpc.login.ecdh.EcdhService.SsoNTLoginEasyLogin",
+      "purpose": "已有会话凭据续约",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/NTLogin.kt",
+        "line": 68,
+        "sha256": "275079ec30e1807af246d0dda1cc6bd5b320286bfc5ef357f79469fd61234437"
+      }
+    },
+    {
+      "symbol": "UnusualEasyLogin",
+      "command": "trpc.login.ecdh.EcdhService.SsoNTLoginEasyLoginUnusualDevice",
+      "purpose": "异常设备扫码后的凭据续约",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/NTLogin.kt",
+        "line": 100,
+        "sha256": "275079ec30e1807af246d0dda1cc6bd5b320286bfc5ef357f79469fd61234437"
+      }
+    },
+    {
+      "symbol": "BotOnline",
+      "command": "trpc.qq_new_tech.status_svc.StatusService.Register",
+      "purpose": "上线登记及核心自动重连后的登记",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/BotOnline.kt",
+        "line": 14,
+        "sha256": "0b414f91a84053ee17e815d1522b0901a3022ee034ca53be76bdae97e900f244"
+      }
+    },
+    {
+      "symbol": "Alive",
+      "command": "Heartbeat.Alive",
+      "purpose": "短周期保活",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/Alive.kt",
+        "line": 8,
+        "sha256": "3fd44bfe2883f0170196bf12ce344017b6ba2813e702a1d01bf1b1e292f01582"
+      }
+    },
+    {
+      "symbol": "Heartbeat",
+      "command": "trpc.qq_new_tech.status_svc.StatusService.SsoHeartBeat",
+      "purpose": "状态心跳",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/Heartbeat.kt",
+        "line": 8,
+        "sha256": "f93f91a445bfbf689a55f92e9910724f894e6133238b5511b8a154eb6d31599e"
+      }
+    },
+    {
+      "symbol": "FetchClientKey",
+      "command": "OidbSvcTrpcTcp.0x102a_1",
+      "purpose": "上线初始化获取 client key",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/FetchClientKey.kt",
+        "line": 9,
+        "sha256": "51d19deeecca3abb5faa84353e854ef11b8ff28ce20a7d89f635a7f3ef9f0747"
+      }
+    },
+    {
+      "symbol": "FetchHighwayInfo",
+      "command": "HttpConn.0x6ff_501",
+      "purpose": "上线初始化媒体通道信息",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/FetchHighwayInfo.kt",
+        "line": 11,
+        "sha256": "cc15c06942f39ecd0d1355d440ad9211364cc4aa8e74492fc6cc10494cb6f369"
+      }
+    },
+    {
+      "symbol": "FetchFaceDetails",
+      "command": "OidbSvcTrpcTcp.0x9154_1",
+      "purpose": "上线及每小时刷新表情信息",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/FetchFaceDetails.kt",
+        "line": 11,
+        "sha256": "1483b31813443b3f788395940a10fd98dd44471276dbaff65b58e6b85652fcbb"
+      }
+    },
+    {
+      "symbol": "FetchFriends",
+      "command": "OidbSvcTrpcTcp.0xfd4_1",
+      "purpose": "好友列表及发送前账号映射",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/friend/FetchFriends.kt",
+        "line": 14,
+        "sha256": "565ab0d3ad398bf94a704b889aa79025d23713dfdceeae715051e9050ed20f3d"
+      }
+    },
+    {
+      "symbol": "FetchGroups",
+      "command": "OidbSvcTrpcTcp.0xfe5_2",
+      "purpose": "群列表及群成员查询前置查询",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/group/FetchGroups.kt",
+        "line": 11,
+        "sha256": "9b4c6af52abe9ff9e750aa84e8080f02413ac5069b7cea368fa21228f3391293"
+      }
+    },
+    {
+      "symbol": "FetchGroupMembers",
+      "command": "OidbSvcTrpcTcp.0xfe7_3",
+      "purpose": "群成员列表及账号映射",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/group/FetchGroupMembers.kt",
+        "line": 12,
+        "sha256": "b5981ed0f9bc193abd44911b8ff3f110eb917fd17a2607840b37ddbbcc7ddbd6"
+      }
+    },
+    {
+      "symbol": "ByUin",
+      "command": "OidbSvcTrpcTcp.0xfe1_2",
+      "purpose": "OneBot 登录信息查询",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/FetchUserInfo.kt",
+        "line": 50,
+        "sha256": "deaebac6c6aaf02c195e896728483ca8b1532e820ef9987305c451f971b826f2"
+      }
+    },
+    {
+      "symbol": "ByUid",
+      "command": "OidbSvcTrpcTcp.0xfe1_2",
+      "purpose": "接收消息时解析发送者身份",
+      "unsignedPlatforms": [
+        "linux"
+      ],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/system/FetchUserInfo.kt",
+        "line": 62,
+        "sha256": "deaebac6c6aaf02c195e896728483ca8b1532e820ef9987305c451f971b826f2"
+      }
+    },
+    {
+      "symbol": "SendFriendMessage",
+      "command": "MessageSvc.PbSendMsg",
+      "purpose": "私聊文字和表情发送",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/message/SendFriendMessage.kt",
+        "line": 11,
+        "sha256": "b083498b6989c38bd3513d608b9a287216ac89be51d628dd351970791cf6b570"
+      }
+    },
+    {
+      "symbol": "SendGroupMessage",
+      "command": "MessageSvc.PbSendMsg",
+      "purpose": "群文字、提及和表情发送",
+      "unsignedPlatforms": [],
+      "source": {
+        "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/service/message/SendGroupMessage.kt",
+        "line": 11,
+        "sha256": "105d4b7cf71763c809e1f557cbaba6e2fc128cc8a56da211ab29ffdffc5d7bbc"
+      }
+    }
+  ],
+  "flowEvidence": [
+    {
+      "purpose": "现有会话、续约及扫码的选择顺序",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/LoginOps.kt",
+      "line": 178,
+      "sha256": "4b6f74f7fcc9b0eecc267d8c14fe475b351329630337eea4eba5bc99074fd0d1"
+    },
+    {
+      "purpose": "上线登记、初始化和完成登录",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/SystemOps.kt",
+      "line": 26,
+      "sha256": "9dd473d59cf0c315c319458a0a1a462ee98c897a823f89340f0ee0ba5a066aae"
+    },
+    {
+      "purpose": "表情刷新及可选联系人预加载",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/SystemOps.kt",
+      "line": 33,
+      "sha256": "9dd473d59cf0c315c319458a0a1a462ee98c897a823f89340f0ee0ba5a066aae"
+    },
+    {
+      "purpose": "启动初始化组件顺序",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/AbstractClient.kt",
+      "line": 62,
+      "sha256": "e452e30e38ab1ddf94ec57ecb8ec85ef2ad49e28ae0d2c1f19ac1ab6452deaad"
+    },
+    {
+      "purpose": "所有 SSO 服务经过签名入口",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/AbstractClient.kt",
+      "line": 91,
+      "sha256": "e452e30e38ab1ddf94ec57ecb8ec85ef2ad49e28ae0d2c1f19ac1ab6452deaad"
+    },
+    {
+      "purpose": "登录后请求媒体通道信息",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/context/HighwayContext.kt",
+      "line": 32,
+      "sha256": "d67ea5b794818331ad69bedd97c8d575b277760045a381de8480a4b7f62d4b55"
+    },
+    {
+      "purpose": "登录后获取 client key 及 SKey",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/context/TicketContext.kt",
+      "line": 47,
+      "sha256": "a4899eaec83f67fcf62c0b543a3d1a18ba3eae068942eaeb00d7e24d3504d00b"
+    },
+    {
+      "purpose": "构造时调度连接任务",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/context/PacketContext.kt",
+      "line": 47,
+      "sha256": "a6d778c383982071fc388237d3ad0bfd01488842ce41544891b282d8b2814a4a"
+    },
+    {
+      "purpose": "传输断线后的自动恢复上线",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/internal/context/PacketContext.kt",
+      "line": 135,
+      "sha256": "a6d778c383982071fc388237d3ad0bfd01488842ce41544891b282d8b2814a4a"
+    },
+    {
+      "purpose": "上游 Linux v2 provider 对清单外命令返回无需签名",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/common/LagrangeUrlSignProvider.kt",
+      "line": 64,
+      "sha256": "14ea99397a5a292ec7c53c5e52b921750bfa0fa6d91112c2b16e66fddd4ee095"
+    },
+    {
+      "purpose": "上游 legacy provider 对 Linux 清单外命令返回无需签名",
+      "path": "acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/common/UrlSignProvider.kt",
+      "line": 38,
+      "sha256": "52c256d13e11550d9b47608eb390a1225b1ba0ffcf1e68fe9ff7b2fd20846ca8"
+    }
+  ]
+}
