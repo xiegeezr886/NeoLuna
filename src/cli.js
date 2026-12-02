@@ -28,6 +28,8 @@ try {
     gateway.on('transport', state => console.log(`OneBot transport: ${state}; will retry.`));
     gateway.on('diagnostic', d => console.error(`Diagnostic: ${d.code}`));
     backend.on('state', state => console.log(`Backend state: ${state}`));
+    backend.on('session_renewal', status => console.log(JSON.stringify({ type: 'session_renewal', time: Date.now(), ...status })));
+    backend.on('session_transport', status => console.log(JSON.stringify({ type: 'session_transport', ...status })));
     backend.on('qr', path => console.log(`Independent QQ login QR: ${path}`));
     const onSignal = () => { void close().catch(() => { console.error('Shutdown failed'); process.exitCode = 1; }); };
     process.once('SIGINT', onSignal); process.once('SIGTERM', onSignal);

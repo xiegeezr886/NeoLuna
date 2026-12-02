@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { fork } from 'node:child_process';
+import { join } from 'node:path';
 import { AcidifyBackend } from '../src/backends/acidify.js';
 import { InstanceLock } from '../src/instance-lock.js';
 import { temporary, until } from './helpers.js';
@@ -151,7 +153,10 @@ test('specific signer failure survives exit code 70 and late successful-sign IPC
 });
 test('actual worker initialization failure is diagnosed and its protocol lock is released', { timeout: 10000 }, async t => {
   const directory = temporary(t);
-  const backend = new AcidifyBackend({ account: '10001', dataDir: directory, acidify: { signer: {}, appInfo: {} } });
+  const backend = new AcidifyBackend({ account: '10001', dataDir: directory, acidify: { signer: {}, appInfo: {} } }, {
+    forkWorker: (file, args, options) => fork(file, args, { ...options,
+      env: { ...options.env, USERPROFILE: directory, HOME: directory } })
+  });
   try {
     await assert.rejects(() => backend.start(), /exited before ready/);
     await until(() => backend.status().neoluna.last_failure === 'CORE_INIT_FAILED');

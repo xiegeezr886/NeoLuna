@@ -1,0 +1,102 @@
+import { createHash } from 'node:crypto';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { InstanceLock } from './instance-lock.js';
+import { ApiError, isObject, safeNumber } from './util.js';
+import { operations } from './operations.js';
+
+// These are local workload limits, not QQ's unpublished risk-control thresholds.
+export const safetyDefaults = Object.freeze({
+  loginMinIntervalMs: 300000, offlineCooldownMs: 1800000,
+  rpcMinIntervalMs: 500, mutationMinIntervalMs: 3000,
+  mutationsPerMinute: 10, duplicateWindowMs: 60000, unknownCooldownMs: 60000
+});
+
+export function safetyPolicy(input = {}) {
+  if (!isObject(input) || Object.keys(input).some(key => !Object.hasOwn(safetyDefaults, key)))
+    throw new Error('acidify.safety contains an unknown option or is not an object');
+  const policy = { ...safetyDefaults, ...input };
+  for (const key of Object.keys(policy)) {
+    policy[key] = safeNumber(policy[key], `safety.${key}`, key === 'mutationsPerMinute' ? 1 : 0);
+    if (policy[key] > (key === 'mutationsPerMinute' ? 120 : 86400000)) throw new Error(`safety.${key} is too large`);
+  }
+  return policy;
+}
+
+const hash = value => createHash('sha256').update(value).digest('hex');
+const fingerprint = value => hash(JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() :
+  isObject(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item));
+export const mutatingRpc = (method, args) => ['send', 'recall'].includes(method) ||
+  (method === 'invoke' && operations[args[0]]?.mutates === true);
+
+// Owned by the protocol worker, so a parent crash cannot release the account lock
+// while the old worker still has a live session. State survives gateway restarts.
+export class AccountSafety {
+  constructor(account, { root = join(homedir(), '.neoluna', 'accounts'), clock = Date.now, policy } = {}) {
+    this.clock = clock; this.policy = safetyPolicy(policy);
+    const directory = join(root, hash(String(account)));
+    try { this.lock = new InstanceLock(directory, 'protocol'); }
+    catch (error) {
+      if (error.code === 'INSTANCE_IN_USE') throw new ApiError(1509, 'Another NeoLuna protocol worker owns this account', 'ACCOUNT_IN_USE');
+      throw error;
+    }
+    try {
+      this.db = new DatabaseSync(join(directory, 'safety.sqlite'));
+      this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS safety (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);');
+      this.state = JSON.parse(this.db.prepare('SELECT body FROM safety WHERE id=1').get()?.body ?? '{}');
+      if (!isObject(this.state)) throw new Error('Invalid account safety state');
+    } catch (error) { this.close(); throw error; }
+  }
+  save() { this.db.prepare('INSERT INTO safety VALUES(1,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(JSON.stringify(this.state)); }
+  beginLogin(dataDir, appInfo) {
+    const time = this.clock(), s = this.state;
+    const profile = { directory: realpathSync(dataDir), appInfo: fingerprint(appInfo) };
+    if (s.profile && (s.profile.directory !== profile.directory || s.profile.appInfo !== profile.appInfo))
+      throw new ApiError(1509, 'Use the existing account data directory and protocol identity; migrate the profile explicitly before changing either', 'ACCOUNT_PROFILE_CHANGED');
+    const until = Math.max(s.loginNotBefore ?? 0, s.offlineNotBefore ?? 0);
+    if (time < until) throw new ApiError(1429, `Account login cooldown: retry after ${until - time} ms`, 'LOGIN_COOLDOWN');
+    s.profile = profile;
+    s.loginNotBefore = time + this.policy.loginMinIntervalMs;
+    this.save(); // Commit before constructing the core, whose constructor starts TCP.
+  }
+  recordOffline(category) {
+    this.state.offlineNotBefore = Math.max(this.state.offlineNotBefore ?? 0, this.clock() + this.policy.offlineCooldownMs);
+    this.state.offlineCategory = category;
+    this.save();
+  }
+  takeRpc(method, args) {
+    const time = this.clock(), s = this.state, p = this.policy;
+    const mutates = mutatingRpc(method, args);
+    if (mutates && time < (s.unknownNotBefore ?? 0))
+      throw new ApiError(1429, 'An earlier operation has an unknown outcome; inspect it before sending more changes', 'MUTATION_COOLDOWN');
+    if (time < (s.rpcNotBefore ?? 0) || (mutates && time < (s.mutationNotBefore ?? 0)))
+      throw new ApiError(1429, 'Local operation frequency limit reached; request was not sent', 'LOCAL_RATE_LIMIT');
+    const recent = (s.mutations ?? []).filter(at => at > time - 60000);
+    if (mutates && recent.length >= p.mutationsPerMinute)
+      throw new ApiError(1429, 'Local mutation budget exhausted; request was not sent', 'LOCAL_RATE_LIMIT');
+    const duplicates = (s.duplicates ?? []).filter(entry => entry.expires > time);
+    // Only message sends are deduplicated. Identical management calls may be
+    // intentional (e.g. mute, unmute, mute); their frequency is still limited.
+    const key = method === 'send' ? fingerprint(args.slice(0, 3)) : undefined;
+    if (key && duplicates.some(entry => entry.key === key))
+      throw new ApiError(1429, 'Identical recent send was already attempted; request was not sent', 'DUPLICATE_ACTION');
+    s.rpcNotBefore = time + p.rpcMinIntervalMs;
+    s.mutations = recent; s.duplicates = duplicates;
+    if (mutates) { s.mutationNotBefore = time + p.mutationMinIntervalMs; s.mutations.push(time); }
+    if (key && p.duplicateWindowMs) s.duplicates.push({ key, expires: time + p.duplicateWindowMs });
+    this.save(); // Reserve the budget before dispatch; failed attempts also count.
+  }
+  recordUnknown() {
+    this.state.unknownNotBefore = Math.max(this.state.unknownNotBefore ?? 0, this.clock() + this.policy.unknownCooldownMs);
+    this.save();
+  }
+  status() {
+    return { policy: this.policy, account_lock: true, profile_bound: !!this.state.profile,
+      login_not_before: Math.max(this.state.loginNotBefore ?? 0, this.state.offlineNotBefore ?? 0),
+      mutation_not_before: Math.max(this.state.mutationNotBefore ?? 0, this.state.unknownNotBefore ?? 0),
+      last_offline_category: this.state.offlineCategory ?? null };
+  }
+  close() { try { this.db?.close(); } finally { this.db = undefined; this.lock?.close(); this.lock = undefined; } }
+}

@@ -120,7 +120,7 @@ pnpm list:actions
 | `comment_qzone` | `tid,content,target_uin?`；返回非空 `comment_id` |
 | `like_qzone` | `tid,abstime,target_uin?`；`abstime` 为说说发表秒数 |
 
-网页请求路径与字段参考 SnowLuma 的 `packages/protocol/src/web/qzone.ts`；未加载或调用该项目的桥接代码。部分响应约定未经实号验证，因此这些动作仍标为实验性。
+网页请求路径与字段依据为用户提供的 `SnowLuma-main.zip` 中 `packages/protocol/src/web/qzone.ts`；只作静态接口参考，没有加载或调用原项目桥接代码。原文保存在 `research/2026-12-01/phase4/snowluma-qzone-reference.ts`。这一来源本身也标明部分响应约定未经实号验证，因此这些动作仍标为实验性。
 
 HTTP 固定为指定 HTTPS 地址，禁止重定向，超时 10 秒，响应最多 2 MiB。JSONP 仅作为 JSON 数据解析，不执行远端脚本。必须看到明确的数字成功码；发表、评论还必须取得标识。空响应、HTML 登录页、未知结构和超时均不返回空成功；写操作发生后无法确认时返回 `OUTCOME_UNKNOWN`，不重试。
 

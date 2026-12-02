@@ -86,20 +86,21 @@ destination was designated with --allow-*. --inbox also runs plans dropped into 
   const { InstanceLock } = await import('../src/instance-lock.js');
   let observer, lock, store, gateway, closing, stopping = false, done;
   const finished = new Promise(resolve => { done = resolve; });
-  const close = () => closing ??= (async () => {
+  const close = (reason = 'STOPPED') => closing ??= (async () => {
     stopping = true;
-    try { await gateway?.stop(); }
+    try { await observer?.close(reason); }
     finally {
-      try { await observer?.close(); }
+      try { await gateway?.stop(); }
       finally { try { store?.close(); } finally { lock?.close(); done(); } }
     }
   })();
-  const stop = () => { void close().catch(() => { process.exitCode = 1; }); };
+  const stop = reason => { void close(reason).catch(() => { process.exitCode = 1; }); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   try {
     console.log(JSON.stringify({ type: 'plan_mode', startup_steps: options.plan?.steps.length ?? 0, inbox: options.inbox, designated }));
     observer = await startLiveObserver({ url: config.reverseWs.url, account: config.account, token: config.reverseWs.token,
       targets: options.targets, plan: options.plan, inbox: options.inbox ? join(config.dataDir, 'live-inbox') : undefined,
+      heartbeatTimeoutMs: 3 * config.reverseWs.heartbeatMs + 5000,
       report(event) {
         console.log(JSON.stringify(event));
         if (event.type === 'failure') { process.exitCode = 1; stop(); }
@@ -113,9 +114,11 @@ destination was designated with --allow-*. --inbox also runs plans dropped into 
     backend.on('qr', path => console.log(`Independent QQ login QR: ${path}`));
     backend.on('qr_state', state => console.log(JSON.stringify({ type: 'qr_state', state })));
     backend.on('login_failure', failure => console.log(JSON.stringify({ type: 'login_failure', ...failure })));
+    backend.on('session_renewal', status => console.log(JSON.stringify({ type: 'session_renewal', time: Date.now(), ...status })));
+    backend.on('session_transport', status => console.log(JSON.stringify({ type: 'session_transport', ...status })));
     backend.on('state', state => {
       console.log(JSON.stringify({ type: 'backend_state', state }));
-      if (state === 'offline' && !stopping) { process.exitCode = 1; stop(); }
+      if (state === 'offline' && !stopping) { process.exitCode = 1; stop('ACCOUNT_WENT_OFFLINE'); }
     });
     gateway.on('diagnostic', d => console.error(`Diagnostic: ${d.code}`));
     await gateway.start();

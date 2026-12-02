@@ -2,10 +2,10 @@
 // Replaces the Bot factory in a dedicated subprocess so lifecycle tests cannot log in.
 import * as core from '@acidify/core';
 
-core.Bot.create = (_app, session, signer) => {
+core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
   const handlers = {};
   const mode = process.env.NEOLUNA_TEST_WORKER_MODE;
-  let groupName = 'before', approvals = 0;
+  let groupName = 'before', approvals = 0, sendActive = false;
   const bot = {
     isLoggedIn: false,
     get uin() { return session.uin; },
@@ -25,13 +25,37 @@ core.Bot.create = (_app, session, signer) => {
     async setGroupInvitation() { approvals++; },
     async setGroupMemberMute(group, user, duration) { handlers.mute({ groupUin: group, userUin: user, operatorUin: 10001n, duration }); },
     async getFriends() {
+      if (mode === 'transport-diagnostics') {
+        if (minLogLevel !== core.LogLevel.WARN) throw new Error('Transport warnings are not observable');
+        logger.handleLog(core.LogLevel.WARN, 'PacketContext', '心跳包发送失败', new Error('private-session-material'));
+        logger.handleLog(core.LogLevel.WARN, 'PacketContext', '连接失败或已断开，将在 1000ms 后重新连接');
+        logger.handleLog(core.LogLevel.ERROR, 'PacketContext', '心跳包返回错误码 -100，Bot 已离线');
+        handlers.offline({ reason: '设备确认' });
+      }
       if (mode === 'offline-query') handlers.offline({ reason: 'private account reason' });
       return mode === 'features' ? [{ uin: 10002n, nickname: 'fixture', remark: String(approvals) }] : [];
     },
     async sendFriendMessage(_peer, build) {
       build({ text() {}, mention() {}, face() {} });
+      if (mode === 'renewal-during-send') {
+        sendActive = true;
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        sendActive = false;
+      }
+      if (mode === 'unknown-send') throw new Error('private-send-error');
       if (mode === 'offline-send') handlers.offline({ reason: 'private account reason' });
       return { sequence: 1n, sendTime: mode === 'bad-send-result' ? 9007199254740993n : 100n };
+    },
+    async renewSession() {
+      if (sendActive) throw new Error('Renewal overlapped an active send');
+      if (mode === 'renewal-verify') {
+        const error = Object.create(core.SessionRenewalException.prototype);
+        Object.defineProperties(error, { code: { value: 140022011 }, unusualSig: { value: new Int8Array([1]) } });
+        throw error;
+      }
+      if (mode === 'renewal-slow') await new Promise(resolve => setTimeout(resolve, 300));
+      session.credentialsUpdatedAtEpochSeconds = BigInt(Math.floor(Date.now() / 1000));
+      handlers.session({ sessionStore: session });
     },
     async login() {
       handlers.qr({ png: new Int8Array([1, 2, 3]) });
@@ -43,7 +67,12 @@ core.Bot.create = (_app, session, signer) => {
       if (mode === 'cancel') {
         handlers.qrState({ state: { name: 'CANCELLED' } }); return;
       }
-      session.uin = 10001n; handlers.session({ sessionStore: session });
+      session.uin = 10001n;
+      if (mode.startsWith('renewal-')) {
+        session.encryptedA1 = new Int8Array([1]);
+        session.credentialsUpdatedAtEpochSeconds = BigInt(Math.floor(Date.now() / 1000) - (mode === 'renewal-during-send' ? 7198 : 7201));
+      }
+      handlers.session({ sessionStore: session });
       const segment = Object.create(core.BotIncomingSegment.Text.prototype);
       Object.defineProperty(segment, 'text', { value: 'arrived before login resolved' });
       handlers.message({ message: { scene: { name: 'FRIEND' }, peerUin: 10002n, senderUin: 10002n,

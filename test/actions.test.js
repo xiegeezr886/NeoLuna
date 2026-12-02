@@ -49,6 +49,15 @@ test('get_msg rejects unrepresentable real_id instead of truncating it', async t
   const id = store.saveMessage({ scene: 'private', peer: '2', sender: '2', sequence: '9007199254740993', time: 100, message: [] });
   assert.equal((await actions.handle({ action: 'get_msg', params: { message_id: id } })).wording, 'PRECISION_LOSS');
 });
+test('a matching OneBot self_id is accepted on any action and removed before validation; another account is refused', async t => {
+  const { actions } = await fixture(t);
+  assert.equal((await actions.handle({ action: 'get_status', params: { self_id: '10001' } })).status, 'ok');
+  // Parameter validation passes once self_id is gone; the mock backend then reports the missing operation.
+  const member = await actions.handle({ action: 'get_group_member_info', params: { group_id: 2, user_id: 3, no_cache: false, self_id: 10001 } });
+  assert.equal(member.wording, 'UNSUPPORTED_ACTION');
+  assert.equal((await actions.handle({ action: 'get_status', params: { self_id: 10002 } })).wording, 'SELF_ID_MISMATCH');
+  assert.equal((await actions.handle({ action: 'get_status', params: { self_id: 10002 } })).retcode, 1400);
+});
 test('mapping failure after backend acceptance is reported as unknown, never safely retryable', async t => {
   const { actions, store } = await fixture(t);
   store.saveMessage = () => { throw new Error('disk unavailable'); };

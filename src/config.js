@@ -3,6 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { decimal, safeNumber, isObject } from './util.js';
 import { isProtectedCommand, validCommand, signingPlatform } from './backends/signing-policy.js';
 import { resolveUnsignedProfile } from './backends/unsigned-profiles.js';
+import { safetyPolicy } from './account-safety.js';
+import { renewalPolicy } from './session-renewal.js';
 
 export function endpoint(value, protocols) {
   if (typeof value !== 'string' || /[\x00-\x20]/.test(value)) throw new Error('Endpoint must be a URL without whitespace');
@@ -32,7 +34,9 @@ function token(envName, fallback) {
 }
 
 function acidifyConfig(c, root) {
-  keys(c, ['appInfoPath', 'signer', 'loginTimeoutMs'], 'acidify');
+  keys(c, ['appInfoPath', 'signer', 'loginTimeoutMs', 'safety', 'sessionRenewal'], 'acidify');
+  c.safety = safetyPolicy(c.safety);
+  c.sessionRenewal = renewalPolicy(c.sessionRenewal);
   keys(c.signer, ['url', 'format', 'protocolVersion', 'qua', 'unsignedCommands', 'unsignedProfile', 'timeoutMs', 'tokenEnv'], 'acidify.signer');
   if (typeof c.appInfoPath !== 'string' || !c.appInfoPath.trim()) throw new Error('appInfoPath is required');
   c.appInfoPath = resolve(root, c.appInfoPath);

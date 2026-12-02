@@ -24,3 +24,29 @@ export function loginFailure(error) {
   }
   return { code: 'LOGIN_FAILED' };
 }
+
+export function renewalFailure(error) {
+  const serverCode = error?.code;
+  if (error instanceof core.SessionRenewalException || error instanceof core.UnstableNetworkException) {
+    return { code: error instanceof core.UnstableNetworkException || serverCode === 140022011 || error.unusualSig != null
+      ? 'SESSION_VERIFICATION_REQUIRED' : 'SESSION_RENEWAL_REJECTED',
+      ...(Number.isInteger(serverCode) && Math.abs(serverCode) <= 2147483647 ? { server_code: serverCode } : {}) };
+  }
+  const codes = new Set(['SESSION_RENEWAL_DRAIN_TIMEOUT', 'SESSION_RENEWAL_TIMEOUT', 'SESSION_RENEWAL_NO_FRESH_TICKET', 'SESSION_CLOCK_INVALID',
+    'SESSION_VERIFICATION_REQUIRED', 'SESSION_RENEWAL_REJECTED']);
+  return { code: codes.has(serverCode) ? serverCode : 'SESSION_RENEWAL_FAILED' };
+}
+
+// The offline event carries the server's kick title and tip. The text stays in the
+// account's own data directory; the log only receives a category.
+export function offlineReason(reason) {
+  const text = typeof reason === 'string' ? reason.slice(0, 512) : '';
+  const category = [
+    [/安全验证|设备确认|身份验证|security verification|device verification/i, 'KICKED_VERIFICATION_REQUIRED'],
+    [/其他设备|另一台|别处|other device|another device/i, 'KICKED_OTHER_DEVICE'],
+    [/风险|异常|冻结|违规|risk|frozen|violat/i, 'KICKED_RISK_CONTROL'],
+    [/失效|过期|重新登录|expired|log ?in again/i, 'KICKED_SESSION_EXPIRED'],
+    [/主动|手动|自己|manually|signed out/i, 'KICKED_SELF_INITIATED']
+  ].find(([pattern]) => pattern.test(text))?.[1] ?? 'KICKED_REASON_UNCLASSIFIED';
+  return { text, category };
+}

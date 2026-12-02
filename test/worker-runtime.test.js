@@ -2,24 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AppInfo } from '@acidify/core';
 import { AcidifyBackend } from '../src/backends/acidify.js';
 import { Actions } from '../src/actions.js';
-import { Store } from '../src/store.js';
+import { Store, SessionVault } from '../src/store.js';
 import { InstanceLock } from '../src/instance-lock.js';
 import { Gateway } from '../src/gateway.js';
 import { WebSocketServer } from 'ws';
 import { temporary, until } from './helpers.js';
 
-function backendFor(t, mode) {
-  const directory = temporary(t);
+const fastSafety = { loginMinIntervalMs: 0, offlineCooldownMs: 0, rpcMinIntervalMs: 0,
+  mutationMinIntervalMs: 0, mutationsPerMinute: 120, duplicateWindowMs: 0, unknownCooldownMs: 0 };
+function backendFor(t, mode, { directory = temporary(t), safety = fastSafety, sessionRenewal = { enabled: mode.startsWith('renewal-') } } = {}) {
   const backend = new AcidifyBackend({ account: '10001', dataDir: directory, acidify: {
-    appInfo: JSON.parse(AppInfo.Bundled.Linux_39038.toJson()), signer: {}, loginTimeoutMs: 1000
+    appInfo: JSON.parse(AppInfo.Bundled.Linux_39038.toJson()), signer: {}, loginTimeoutMs: 1000, safety, sessionRenewal
   } }, { forkWorker: (file, args, options) => fork(file, args, { ...options,
     execArgv: ['--import', new URL('./fixtures/worker-core-stub.js', import.meta.url).href],
-    env: { ...options.env, NEOLUNA_TEST_WORKER_MODE: mode }
+    env: { ...options.env, USERPROFILE: join(directory, 'home'), HOME: join(directory, 'home'), NEOLUNA_TEST_WORKER_MODE: mode }
   }) });
   return { directory, backend };
 }
@@ -34,6 +35,121 @@ test('worker buffers events during login, flushes after identity confirmation an
     assert.equal(existsSync(join(directory, 'credentials.sqlite')), true);
   } finally { await backend.stop(); }
 });
+
+test('worker renews an old ticket, persists the fresh issue time, and never requests another QR', { timeout: 10000 }, async t => {
+  const { directory, backend } = backendFor(t, 'renewal-success'); let qrs = 0;
+  backend.on('qr', () => qrs++);
+  try {
+    await backend.start(); await until(() => backend.status().neoluna.session_renewal?.successes === 1);
+    assert.equal(backend.status().online, true); assert.equal(qrs, 1);
+    const vault = new SessionVault(join(directory, 'credentials.sqlite'));
+    try { assert.ok(Number(JSON.parse(vault.read('10001').snapshot).credentialsUpdatedAtEpochSeconds) > Date.now() / 1000 - 10); }
+    finally { vault.close(); }
+    const health = JSON.parse(readFileSync(join(directory, 'session-health.json'), 'utf8'));
+    assert.equal(health.renewal.successes, 1); assert.ok(!JSON.stringify(health).includes('encryptedA1'));
+  } finally { await backend.stop(); }
+});
+
+test('worker persists bounded transport evidence with the offline snapshot without raw exceptions', { timeout: 10000 }, async t => {
+  const { directory, backend } = backendFor(t, 'transport-diagnostics'); const events = [];
+  backend.on('session_transport', event => events.push(event));
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    await assert.rejects(backend.friends(), { code: 'OUTCOME_UNKNOWN' });
+    await backend.exited;
+    const snapshot = JSON.parse(readFileSync(join(directory, 'last-offline.json'), 'utf8'));
+    assert.equal(snapshot.category, 'KICKED_VERIFICATION_REQUIRED');
+    assert.ok(snapshot.session_health.online_since > 0);
+    assert.equal(snapshot.session_health.renewal.enabled, false);
+    assert.equal(snapshot.session_health.transport.retries, 1);
+    assert.equal(snapshot.session_health.transport.heartbeat_failures, 2);
+    assert.equal(snapshot.session_health.transport.last_event.server_code, -100);
+    assert.equal(events.length, 3);
+    assert.ok(!JSON.stringify([snapshot, events, backend.status()]).includes('private-session-material'));
+  } finally { await backend.stop(); }
+});
+
+test('worker refuses new operations during renewal without terminating the session', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'renewal-slow');
+  try {
+    await backend.start(); await until(() => backend.status().neoluna.session_renewal?.busy);
+    assert.throws(() => backend.friends(), { code: 'SESSION_RENEWING' });
+    await until(() => backend.status().neoluna.session_renewal?.successes === 1);
+    assert.deepEqual(await backend.friends(), []);
+  } finally { await backend.stop(); }
+});
+
+test('renewal waits for an in-flight send and preserves its successful receipt', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'renewal-during-send');
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    const sent = backend.send('private', '10002', [{ type: 'text', data: { text: 'finish before renewal' } }], {});
+    await until(() => backend.status().neoluna.session_renewal?.phase === 'draining');
+    assert.throws(() => backend.friends(), { code: 'SESSION_RENEWING' });
+    assert.equal((await sent).sequence, '1');
+    await until(() => backend.status().neoluna.session_renewal?.successes === 1);
+    assert.equal(backend.status().online, true);
+  } finally { await backend.stop(); }
+});
+
+test('server device-verification requirement stops renewal without QR fallback', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'renewal-verify'); let qrs = 0;
+  backend.on('qr', () => qrs++);
+  try {
+    await backend.start(); await until(() => backend.status().neoluna.terminal_failure === 'SESSION_VERIFICATION_REQUIRED');
+    assert.equal(backend.status().online, false); assert.equal(qrs, 1);
+    assert.equal(backend.status().neoluna.session_renewal.phase, 'failed');
+  } finally { await backend.stop(); }
+});
+
+test('cancelled first QR retains the device identity for the next launch', { timeout: 10000 }, async t => {
+  const { directory, backend } = backendFor(t, 'cancel');
+  await backend.start(); await until(() => backend.status().neoluna.terminal_failure === 'QR_CANCELLED');
+  await backend.stop();
+  const vault = new SessionVault(join(directory, 'credentials.sqlite'));
+  const before = JSON.parse(vault.read('10001').snapshot); vault.close();
+  const next = backendFor(t, 'cancel', { directory }).backend;
+  try {
+    await next.start(); await until(() => next.status().neoluna.terminal_failure === 'QR_CANCELLED'); await next.stop();
+    const reopened = new SessionVault(join(directory, 'credentials.sqlite'));
+    try { assert.deepEqual(JSON.parse(reopened.read('10001').snapshot), before); }
+    finally { reopened.close(); }
+  } finally { await next.stop(); }
+});
+
+test('worker enforces send deduplication at the RPC boundary', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'online', { safety: { ...fastSafety, duplicateWindowMs: 60000 } });
+  const message = [{ type: 'text', data: { text: 'only once' } }];
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    await backend.send('private', '10002', message, {});
+    await assert.rejects(backend.send('private', '10002', message, {}), { code: 'DUPLICATE_ACTION', retcode: 1429 });
+    assert.equal(backend.status().online, true);
+    assert.equal(backend.status().neoluna.account_safety.profile_bound, true);
+  } finally { await backend.stop(); }
+});
+
+test('an unknown core send pauses subsequent changes while allowing queries', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'unknown-send', { safety: { ...fastSafety, unknownCooldownMs: 60000 } });
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    await assert.rejects(backend.send('private', '10002', [{ type: 'text', data: { text: 'first' } }], {}), { code: 'OUTCOME_UNKNOWN' });
+    await assert.rejects(backend.send('private', '10002', [{ type: 'text', data: { text: 'second' } }], {}), { code: 'MUTATION_COOLDOWN' });
+    assert.deepEqual(await backend.friends(), []);
+  } finally { await backend.stop(); }
+});
+
+test('worker restart during an offline cooldown stops before generating a QR', { timeout: 10000 }, async t => {
+  const safety = { ...fastSafety, offlineCooldownMs: 60000 };
+  const { directory, backend } = backendFor(t, 'offline-login', { safety });
+  await backend.start(); await until(() => backend.status().neoluna.terminal_failure === 'ACCOUNT_OFFLINE'); await backend.stop();
+  const next = backendFor(t, 'online', { directory, safety }).backend;
+  try {
+    await assert.rejects(next.start(), /LOGIN_COOLDOWN/);
+    assert.equal(next.status().neoluna.terminal_failure, 'LOGIN_COOLDOWN');
+    assert.equal(existsSync(join(directory, 'login-qr.png')), false);
+  } finally { await next.stop(); }
+});
 for (const [mode, failure] of [['timeout', 'LOGIN_TIMEOUT'], ['cancel', 'QR_CANCELLED'], ['signer-fail', 'SIGNER_INVALID_REQUEST'],
   ['expired-race', 'QR_EXPIRED'], ['cancel-race', 'QR_CANCELLED'], ['private-failure', 'LOGIN_FAILED']]) {
   test(`worker ${mode} terminates login and removes the generated QR`, { timeout: 10000 }, async t => {
@@ -47,13 +163,19 @@ for (const [mode, failure] of [['timeout', 'LOGIN_TIMEOUT'], ['cancel', 'QR_CANC
 }
 
 test('confirmed offline during login terminates the worker without flushing unconfirmed messages', { timeout: 10000 }, async t => {
-  const { directory, backend } = backendFor(t, 'offline-login'), messages = [], states = [];
+  const { directory, backend } = backendFor(t, 'offline-login'), messages = [], states = [], diagnostics = [];
   backend.on('message', message => messages.push(message)); backend.on('state', state => states.push(state));
+  backend.on('diagnostic', d => diagnostics.push(d.code));
   try {
     await backend.start(); await until(() => backend.status().neoluna.terminal_failure === 'ACCOUNT_OFFLINE');
     await backend.exited;
     assert.equal(backend.status().online, false); assert.ok(!states.includes('online'));
     assert.deepEqual(messages, []); assert.equal(existsSync(join(directory, 'login-qr.png')), false);
+    // The server's reason text goes to the account directory only; the log receives its category.
+    assert.ok(diagnostics.includes('KICKED_REASON_UNCLASSIFIED')); assert.equal(diagnostics.includes('private account reason'), false);
+    const saved = JSON.parse(readFileSync(join(directory, 'last-offline.json'), 'utf8'));
+    assert.deepEqual([saved.category, saved.reason], ['KICKED_REASON_UNCLASSIFIED', 'private account reason']);
+    assert.ok(Number.isInteger(saved.time));
     const lock = new InstanceLock(directory, 'protocol'); lock.close();
   } finally { await backend.stop(); }
 });

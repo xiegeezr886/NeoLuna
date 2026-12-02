@@ -10,7 +10,7 @@ const localQueries = new Set(['get_status', 'get_version_info', 'neoluna_get_cap
 export class Gateway extends EventEmitter {
   constructor(config, backend, store) {
     super(); this.config = config; this.backend = backend; this.store = store;
-    this.actions = new Actions(backend, store, { status: () => this.status() });
+    this.actions = new Actions(backend, store, { status: () => this.status(), account: config.account });
     this.actions.scripts = new ScriptActions(config.scripts ?? [], (action, params) => this.actions.handle({ action, params }));
     this.stopped = true; this.queue = Promise.resolve(); this.queued = 0; this.localQueued = 0;
     this.connections = 0; this.cancelledActions = 0; this.healthIssues = new Set();
@@ -141,8 +141,7 @@ export class Gateway extends EventEmitter {
   }
   async flush() {
     const ws = this.ws;
-    if (this.flushing || this.stopped || ws?.readyState !== WebSocket.OPEN) return;
-    clearTimeout(this.outboxRetry);
+    if (this.flushing || this.outboxRetry || this.stopped || ws?.readyState !== WebSocket.OPEN) return;
     this.flushing = true;
     this.flushTask = (async () => {
       try {
@@ -150,6 +149,7 @@ export class Gateway extends EventEmitter {
           let row;
           try { row = this.store.pending(); }
           catch (error) { this.retryOutbox('OUTBOX_READ_FAILED', error); return; }
+          this.healthIssues.delete('OUTBOX_READ_FAILED');
           if (!row) break;
           let body;
           try { body = JSON.parse(row.body); }
@@ -158,6 +158,7 @@ export class Gateway extends EventEmitter {
           catch { ws.terminate(); return; }
           try { this.store.markSent(row.id); }
           catch (error) { this.retryOutbox('OUTBOX_COMMIT_FAILED', error); return; }
+          this.healthIssues.delete('OUTBOX_COMMIT_FAILED');
         }
       } finally {
         this.flushing = false;
@@ -168,7 +169,7 @@ export class Gateway extends EventEmitter {
   }
   retryOutbox(code, error) {
     this.fault(code, error);
-    if (!this.stopped) this.outboxRetry = setTimeout(() => { void this.flush(); }, 1000);
+    if (!this.stopped) this.outboxRetry = setTimeout(() => { this.outboxRetry = undefined; void this.flush(); }, 1000);
   }
   stop() {
     if (this.stopTask) return this.stopTask;

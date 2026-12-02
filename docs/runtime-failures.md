@@ -26,7 +26,7 @@
 
 这个行为也适用于登录尚未完成时出现的离线事件：不再继续等待登录期限，不转发尚未确认身份的消息。其他终止路径包括签名错误、工作进程异常、启动或 RPC 超时。父进程正常停止期间，启动等待也会及时结束。
 
-OneBot 连接可以继续接收本地状态查询和心跳；OneBot 重连不会重新启动账号登录。需要处理原因后，由用户重新运行程序。没有跨进程或跨主机的账号锁。
+OneBot 连接可以继续接收本地状态查询和心跳；OneBot 重连不会重新启动账号登录。需要处理原因后，由用户重新运行程序。2026-12-02 增加同一系统用户下跨目录的账号进程锁、持久登录冷却与业务请求保护，具体参数及范围见 [个人号稳定性调整](personal-account-stability.md)。账号锁不覆盖其他系统用户、主机或旧进程。
 
 ## 发送结果如何分类
 
@@ -50,6 +50,6 @@ IPC 和 stderr 是不同通道，无法还原服务端事件的绝对先后顺�
 - `test/backend-lifecycle.test.js`：终止状态锁定、迟到状态和结果、多个待处理 RPC、启动期间停止、成功回执后离线、迟到 IPC 回调。
 - `test/worker-runtime.test.js`：以测试专用 Bot 替身运行真实工作进程；覆盖登录中离线、查询及发送中离线、凭据目录锁释放、非法回执传过 IPC 后的持久记录，以及回环 OneBot WebSocket 的响应、心跳和重连。
 - `test/adapter.test.js`：调用核心前验证、64 位序列号保留、异常及回执映射失败的保守分类。
-- 核心源码对应 LagrangeDev/acidify 提交 `20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61`。相关文件为上游 `acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/` 下的 `MessageOps.kt`、`internal/context/PacketContext.kt`、`event/internal/KickTransformer.kt`。
+- 保存的核心源码位于 `research/2026-12-01/phase2/LagrangeDev--acidify/`，提交 `20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61`。相关文件为 `acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/` 下的 `MessageOps.kt`、`internal/context/PacketContext.kt`、`event/internal/KickTransformer.kt`。
 
-上述自动化测试不使用真实账号或签名服务，不读取官方 QQ 会话，也不会向 QQ 发送消息。可用 `pnpm test` 在本地重现。
+测试没有使用真实账号或签名服务，没有读取官方 QQ 会话，也没有向 QQ 发送消息。完整执行结果见 `docs/verification/v0.5.0/`。

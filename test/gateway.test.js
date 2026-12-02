@@ -135,5 +135,24 @@ test('outbox storage failure is visible and retries pending events without needi
     const messages = f.packets.filter(x => x.post_type === 'message');
     assert.equal(messages.length, 2); assert.equal(messages[0].message_id, messages[1].message_id);
     assert.equal(f.sockets.length, 1);
+    assert.equal(f.gateway.healthIssues.has('OUTBOX_COMMIT_FAILED'), false);
+  } finally { await f.close(); }
+});
+
+test('a store outage backs off during incoming traffic, then drains every pending message in order', async () => {
+  const f = await setup(), read = f.store.pending.bind(f.store);
+  let fail = true, reads = 0;
+  f.store.pending = () => { reads++; if (fail) throw new Error('busy'); return read(); };
+  try {
+    for (let i = 0; i < 20; i++) f.backend.inject('queued ' + i);
+    assert.equal(reads, 1);
+    assert.ok(f.gateway.status().neoluna.health_issues.includes('OUTBOX_READ_FAILED'));
+    fail = false;
+    await until(() => f.packets.filter(x => x.post_type === 'message').length === 20);
+    assert.deepEqual(f.packets.filter(x => x.post_type === 'message').map(x => x.raw_message),
+      Array.from({ length: 20 }, (_, i) => 'queued ' + i));
+    assert.equal(read(), undefined);
+    assert.equal(f.gateway.healthIssues.has('OUTBOX_READ_FAILED'), false);
+    assert.equal(f.sockets.length, 1);
   } finally { await f.close(); }
 });

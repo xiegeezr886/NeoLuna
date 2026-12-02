@@ -1,17 +1,22 @@
 import * as core from '@acidify/core';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync, writeSync, unlinkSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { SessionVault } from '../store.js';
 import { InstanceLock } from '../instance-lock.js';
 import { ApiError } from '../util.js';
 import { createSignProvider } from './signer.js';
 import { AcidifyAdapter, normalizeIncoming } from './acidify-adapter.js';
 import { protocolSubscriptions, requestData } from '../protocol-events.js';
-import { operations } from '../operations.js';
-import { loginFailure } from './login-errors.js';
+import { loginFailure, offlineReason, renewalFailure } from './login-errors.js';
+import { AccountSafety, mutatingRpc } from '../account-safety.js';
+import { SessionRenewal } from '../session-renewal.js';
+import { transportDiagnostic } from './core-diagnostics.js';
 
 let bot, scope, vault, adapter, config, online = false, shuttingDown = false, initialized = false, ipcPending = 0;
-let protocolLock, qrPath, loginTimer, loginFinished = false, lastQrState;
+let protocolLock, accountSafety, qrPath, loginTimer, loginFinished = false, lastQrState;
+let renewal, activeRpc = 0, onlineSince;
+const transport = { retries: 0, heartbeat_failures: 0, last_event: null };
 const loginMessages = [];
 function clearQr() {
   if (!qrPath) return;
@@ -28,6 +33,7 @@ function discardQr() {
 }
 function fatal(code, exitCode = 71) {
   clearTimeout(loginTimer);
+  renewal?.stop();
   // The parent may terminate us as soon as it reads stderr. Remove the QR first,
   // rather than depending on an exit listener running after that notification.
   discardQr();
@@ -49,6 +55,8 @@ process.on('message', async request => {
       // A worker keeps its own lock until OS exit, including when its parent crashes.
       protocolLock = new InstanceLock(config.dataDir, 'protocol');
       qrPath = join(config.dataDir, 'login-qr.png'); clearQr();
+      accountSafety = new AccountSafety(config.account, { policy: config.acidify.safety });
+      accountSafety.beginLogin(config.dataDir, config.acidify.appInfo);
       vault = new SessionVault(join(config.dataDir, 'credentials.sqlite'));
       const saved = vault.read(config.account);
       const session = saved ? core.SessionStore.fromJson(saved.snapshot) : core.SessionStore.empty();
@@ -56,14 +64,36 @@ process.on('message', async request => {
         if (session.uin !== 0n && session.uin !== BigInt(config.account)) fatal('ACCOUNT_MISMATCH');
       };
       checkAccount();
+      // Persist the generated GUID/device name even if the first QR is cancelled.
+      // A later launch must not silently become a new device.
+      if (!saved) vault.save(config.account, session.toJson());
+      const credentials = () => ({ hasA1: session.encryptedA1.length > 0,
+        issuedAt: session.credentialsUpdatedAtEpochSeconds == null ? null : Number(session.credentialsUpdatedAtEpochSeconds) * 1000 });
+      const sessionHealth = () => ({ time: Date.now(), online_since: onlineSince ?? null,
+        credential_issued_at: credentials().issuedAt, renewal: renewal?.status() ?? null, transport });
+      const saveSessionHealth = () => {
+        try { writeFileSync(join(config.dataDir, 'session-health.json'), `${JSON.stringify(sessionHealth())}\n`, { mode: 0o600 }); }
+        catch { fatal('SESSION_HEALTH_SAVE_FAILED'); }
+      };
+      const publishRenewal = status => {
+        saveSessionHealth();
+        ipc({ type: 'session_renewal', value: status });
+      };
       scope = new core.CoroutineScope(true);
       let signReported = false;
       const signer = createSignProvider(core, config.acidify.signer, () => ({ uin: config.account, guid: Buffer.from(session.guid).toString('hex') }), {
         beforeTerminate: discardQr,
         onSigned: () => { if (!signReported) { ipc({ type: 'signer', value: 'responded' }); signReported = true; } }
       });
-      const logger = { [core.LogHandler.Symbol]: true, handleLog(level) {
-        // Core messages can include packet/session material; expose only a severity signal.
+      const logger = { [core.LogHandler.Symbol]: true, handleLog(level, tag, message) {
+        const event = transportDiagnostic(tag, message);
+        if (event) {
+          transport.last_event = { time: Date.now(), ...event };
+          if (event.code === 'CORE_TRANSPORT_RETRY') transport.retries++;
+          if (event.code === 'CORE_HEARTBEAT_FAILED' || event.code === 'CORE_HEARTBEAT_REJECTED') transport.heartbeat_failures++;
+          saveSessionHealth(); ipc({ type: 'session_transport', value: transport.last_event });
+        }
+        // Unmatched core logs can contain secrets; expose only severity.
         if (level.name === 'ERROR') ipc({ type: 'diagnostic', code: 'CORE_ERROR' });
       } };
       bot = core.Bot.create(core.AppInfo.fromJson(JSON.stringify(config.acidify.appInfo)), session, signer, scope, core.LogLevel.WARN, logger);
@@ -81,10 +111,15 @@ process.on('message', async request => {
         bot[method](async event => {
           try {
             if (method === 'onFriendRequest') {
+              if (renewal?.busy) await renewal.task;
+              if (shuttingDown || (loginFinished && !online)) return;
+              activeRpc++;
+              try {
               let matches = (await bot.getFriendRequests(false, 100)).filter(x => x.initiatorUid === event.initiatorUid && x.state.name === 'PENDING');
               if (!matches.length) matches = (await bot.getFriendRequests(true, 100)).filter(x => x.initiatorUid === event.initiatorUid && x.state.name === 'PENDING');
               if (matches.length !== 1 || matches[0].time <= 0n) { ipc({ type: 'diagnostic', code: 'REQUEST_IDENTITY_UNAVAILABLE' }); return; }
               publish('event', { type: 'request', request: requestData('friend', matches[0]) });
+              } finally { activeRpc--; }
             } else publish('event', normalize(event));
           }
           catch { ipc({ type: 'diagnostic', code: 'EVENT_CONVERSION_FAILED' }); }
@@ -96,6 +131,7 @@ process.on('message', async request => {
         catch { fatal('SESSION_SAVE_FAILED'); }
       });
       bot.onQRCodeGenerated(event => {
+        if (loginFinished) return fatal('SESSION_VERIFICATION_REQUIRED');
         try {
           const path = join(config.dataDir, 'login-qr.png');
           writeFileSync(path, Buffer.from(event.png), { mode: 0o600 });
@@ -111,10 +147,23 @@ process.on('message', async request => {
           clearQr(); fatal(event.state.name === 'CODE_EXPIRED' ? 'QR_EXPIRED' : 'QR_CANCELLED', 73);
         }
       });
-      bot.onBotOffline(() => {
+      bot.onBotOffline(event => {
+        renewal?.stop();
         // A confirmed account-offline event ends this worker. Do not leave the
         // core's reconnect loop or unresolved sends running behind an offline status.
-        online = false; loginMessages.length = 0; clearQr(); fatal('ACCOUNT_OFFLINE', 75);
+        online = false; loginMessages.length = 0; clearQr();
+        let category = 'KICKED_REASON_UNCLASSIFIED';
+        try {
+          const saved = offlineReason(event.reason);
+          writeFileSync(join(config.dataDir, 'last-offline.json'), `${JSON.stringify({ time: Math.floor(Date.now() / 1000), category: saved.category, reason: saved.text,
+            session_health: sessionHealth() })}\n`, { mode: 0o600 });
+          category = saved.category;
+        } catch { /* The category is diagnostic only; offline still ends this worker. */ }
+        try { accountSafety.recordOffline(category); }
+        catch { try { writeSync(2, 'NEOLUNA_FATAL:SAFETY_STATE_FAILED\n'); } catch {} }
+        // stderr is synchronous; an IPC message may not flush before the exit below.
+        try { writeSync(2, `NEOLUNA_OFFLINE:${category}\n`); } catch { /* The offline still ends this worker. */ }
+        fatal('ACCOUNT_OFFLINE', 75);
       });
       bot.onMessageReceive(event => {
         if (!online && loginFinished) return;
@@ -124,6 +173,7 @@ process.on('message', async request => {
         }
         catch { ipc({ type: 'diagnostic', code: 'UNSUPPORTED_INCOMING' }); }
       });
+      ipc({ type: 'safety', value: accountSafety.status() });
       state('starting'); ipc({ type: 'ready' });
       loginTimer = setTimeout(() => fatal('LOGIN_TIMEOUT', 74), config.acidify.loginTimeoutMs ?? 180000);
       // Yield once so the Kotlin subscription jobs have begun before login emits events.
@@ -135,8 +185,29 @@ process.on('message', async request => {
           vault.save(config.account, session.toJson());
           clearTimeout(loginTimer); clearQr(); loginFinished = true;
           if (!shuttingDown) {
+            onlineSince = Date.now();
             state('online');
             for (const value of loginMessages.splice(0)) ipc(value);
+            renewal = new SessionRenewal({ policy: config.acidify.sessionRenewal, credentials,
+              drain: async () => { while (activeRpc > 0 && !shuttingDown) await delay(25); },
+              renew: async () => {
+                try { await bot.renewSession(); checkAccount();
+                  if (String(bot.uin) !== config.account || !bot.isLoggedIn) fatal('LOGIN_IDENTITY_INVALID');
+                  vault.save(config.account, session.toJson());
+                } catch (error) {
+                  const failure = renewalFailure(error);
+                  ipc({ type: 'diagnostic', code: failure.code });
+                  throw new ApiError(1503, 'Session renewal did not complete', failure.code);
+                }
+              },
+              onChange: publishRenewal,
+              onFailure: error => {
+                const failure = renewalFailure(error);
+                try { accountSafety.recordOffline(failure.code); } catch { fatal('SAFETY_STATE_FAILED'); }
+                fatal(failure.code);
+              }
+            });
+            renewal.start();
           } else loginMessages.length = 0;
         } catch (error) {
           if (!shuttingDown) {
@@ -146,23 +217,35 @@ process.on('message', async request => {
           }
         }
       });
-    } catch (error) { fatal(error.code === 'INSTANCE_IN_USE' ? 'PROTOCOL_INSTANCE_IN_USE' : 'CORE_INIT_FAILED'); }
+    } catch (error) { fatal(error.code === 'INSTANCE_IN_USE' ? 'PROTOCOL_INSTANCE_IN_USE' :
+      ['ACCOUNT_IN_USE', 'ACCOUNT_PROFILE_CHANGED', 'LOGIN_COOLDOWN'].includes(error.code) ? error.code : 'CORE_INIT_FAILED'); }
     return;
   }
   if (request.type === 'stop') {
     shuttingDown = true; online = false;
+    renewal?.stop();
     clearTimeout(loginTimer); clearQr();
-    scope?.cancel(); vault?.close(); process.exit(0);
+    scope?.cancel(); vault?.close(); accountSafety?.close(); process.exit(0);
   }
   if (request.type !== 'rpc') return;
   const { id, method, args } = request;
   try {
     if (!online) throw new ApiError(1503, 'QQ account is not online', 'OFFLINE');
+    if (renewal?.busy) throw new ApiError(1503, 'Session renewal is in progress; request was not sent', 'SESSION_RENEWING');
     if (!['loginInfo', 'friends', 'groups', 'members', 'send', 'recall', 'invoke'].includes(method)) throw new ApiError(1405, 'Unsupported worker operation', 'UNSUPPORTED_ACTION');
-    const value = await adapter[method](...args);
+    accountSafety.takeRpc(method, args);
+    let value;
+    activeRpc++;
+    try { value = await adapter[method](...args); }
+    finally { activeRpc--; }
+    ipc({ type: 'safety', value: accountSafety.status() });
     ipc({ type: 'result', id, value });
   } catch (error) {
-    const mutates = ['send', 'recall'].includes(method) || (method === 'invoke' && operations[args[0]]?.mutates);
+    const mutates = mutatingRpc(method, args);
+    if (mutates && (!(error instanceof ApiError) || error.code === 'OUTCOME_UNKNOWN')) {
+      try { accountSafety.recordUnknown(); ipc({ type: 'safety', value: accountSafety.status() }); }
+      catch { fatal('SAFETY_STATE_FAILED'); }
+    }
     ipc({ type: 'result', id, error: { retcode: error instanceof ApiError ? error.retcode : mutates ? 1504 : 1500,
       message: error instanceof ApiError ? error.message : mutates ? 'Operation outcome is unknown; do not retry automatically' : 'Core operation failed',
       code: error instanceof ApiError ? error.code : mutates ? 'OUTCOME_UNKNOWN' : 'CORE_ERROR' } });

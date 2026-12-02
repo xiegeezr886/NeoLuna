@@ -4,8 +4,9 @@ import { version } from './version.js';
 import { operations, prepareOperation } from './operations.js';
 
 export class Actions {
-  constructor(backend, store, { status = () => backend.status() } = {}) {
+  constructor(backend, store, { status = () => backend.status(), account = backend.config?.account ?? backend.account } = {}) {
     this.backend = backend; this.store = store; this.status = status;
+    this.account = account === undefined ? undefined : String(account);
   }
   async handle(request) {
     const echo = isObject(request) && Object.hasOwn(request, 'echo') ? { echo: request.echo } : {};
@@ -18,6 +19,13 @@ export class Actions {
   }
   async execute(action, p) {
     const b = this.backend;
+    // OneBot v11 lets a caller name the account on any action (frameworks such as AstrBot
+    // always send it); this gateway hosts exactly one account.
+    if (Object.hasOwn(p, 'self_id')) {
+      if (this.account === undefined || String(p.self_id) !== this.account)
+        throw new ApiError(1400, 'self_id does not name the account hosted here', 'SELF_ID_MISMATCH');
+      p = Object.fromEntries(Object.entries(p).filter(([key]) => key !== 'self_id'));
+    }
     if (action.endsWith('_async') || action.endsWith('_rate_limited'))
       throw new ApiError(1405, 'Asynchronous and rate-limited variants are not implemented', 'UNSUPPORTED_ACTION');
     if (action === 'get_status') return this.status();

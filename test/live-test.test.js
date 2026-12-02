@@ -154,22 +154,25 @@ const finished = f => f.events.find(e => e.type === 'plan_finished');
 
 test('plan steps run after verification; results carry counts and types, and only kept fields carry values', async t => {
   const plan = livePlan({ steps: [{ action: 'get_group_list', keep: ['group_id', 'member_count'] }, { action: 'get_group_member_list', foreach: 'groups' },
+    { action: 'get_msg', params: { message_id: 9 }, keep: ['data.file', 'data.secret.nested', 'missing'] },
     { action: 'send_like', params: { user_id: 10002 } }, { action: 'not_an_action' }] });
   const f = await receiver(t, { stepDelayMs: 0, plan });
   await f.connect({ respond: q => ({ ...base, get_group_list: [{ group_id: 20001, group_name: 'secret-group', member_count: 2 },
-    { group_id: 20002, group_name: 'secret-two', member_count: 9 }], get_group_member_list: [{ user_id: 1, nickname: 'secret-nick', card: '' }] })[q.action] });
+    { group_id: 20002, group_name: 'secret-two', member_count: 9 }], get_group_member_list: [{ user_id: 1, nickname: 'secret-nick', card: '' }],
+    get_msg: { message_id: 9, message: [{ type: 'image', data: { file: 'handle-value', url: 'secret-url' } }] } })[q.action] });
   await until(() => finished(f));
   const steps = f.events.filter(e => e.type === 'step');
   assert.deepEqual(steps.map(s => [s.action, s.target ?? null, s.ok]), [
     ['get_group_list', null, true], ['get_group_member_list', 'group:20001', true], ['get_group_member_list', 'group:20002', true],
-    ['send_like', null, false], ['not_an_action', null, false]]);
-  assert.equal(steps[3].code, 'TARGET_NOT_DESIGNATED'); assert.equal(steps[4].code, 'UNKNOWN_ACTION');
+    ['get_msg', null, true], ['send_like', null, false], ['not_an_action', null, false]]);
+  assert.equal(steps[4].code, 'TARGET_NOT_DESIGNATED'); assert.equal(steps[5].code, 'UNKNOWN_ACTION');
   assert.deepEqual(steps[0].data, { count: 2, items: [{ group_id: 20001, member_count: 2 }, { group_id: 20002, member_count: 9 }] });
-  assert.deepEqual(steps[1].data, { count: 1, item: { user_id: 'number', nickname: 'string', card: 'string' } });
+  assert.deepEqual(steps[2].data, { count: 1, item: { user_id: 'number', nickname: 'string', card: 'string' } });
+  assert.deepEqual(steps[3].data, { message_id: 'number', message: { count: 1, items: [{ 'data.file': 'handle-value' }] } });
   assert.equal(JSON.stringify(f.events).includes('secret'), false);
   assert.equal(f.queries.some(q => q.action === 'send_like' || q.action === 'not_an_action'), false);
   assert.deepEqual(f.queries.filter(q => q.action === 'get_group_member_list').map(q => q.params), [{ group_id: '20001' }, { group_id: '20002' }]);
-  assert.deepEqual([finished(f).source, finished(f).steps, finished(f).failed], ['startup', 4, 2]);
+  assert.deepEqual([finished(f).source, finished(f).steps, finished(f).failed], ['startup', 5, 2]);
 });
 
 test('designated targets unlock mutating steps; messages sent by the plan can be recalled; impactful actions need confirmation', async t => {
@@ -218,7 +221,69 @@ test('inbox plans wait for verification, run once and are filed under done or in
   writeFileSync(join(inbox, 'later.json'), JSON.stringify({ steps: [{ action: 'get_group_list' }] }));
   await until(() => finished(f) && existsSync(join(inbox, 'done', 'later.json')));
   assert.deepEqual([finished(f).source, finished(f).steps, finished(f).failed], ['later.json', 1, 0]);
-  assert.deepEqual(readdirSync(inbox).sort(), ['done', 'invalid']);
+  assert.deepEqual(readdirSync(inbox).sort(), ['done', 'invalid', 'running']);
+});
+
+const outbound = { action: 'send_private_msg', params: { user_id: 10002, message: 'test' } };
+const beat = value => JSON.stringify({ self_id: 10001, post_type: 'meta_event', meta_event_type: 'heartbeat', status: value });
+
+test('a transport reconnect opens a new observation and never replays the startup send', async t => {
+  const f = await receiver(t, { plan: livePlan({ steps: [outbound] }),
+    targets: liveTargets({ private: [10002] }), stepDelayMs: 0 });
+  const respond = q => ({ ...base, send_private_msg: { message_id: 7 } })[q.action];
+  const first = await f.connect({ respond });
+  await until(() => finished(f));
+  first.send(JSON.stringify({ post_type: 'message', self_id: 10001, message_type: 'private', message_id: 8, user_id: 10002 }));
+  first.send(beat(status(true)));
+  await until(() => f.events.some(e => e.type === 'status' && e.received_events === 1));
+  first.terminate();
+  await until(() => f.events.some(e => e.type === 'disconnected'));
+  const end = f.events.find(e => e.type === 'observation_ended');
+  assert.equal(end.reason, 'TRANSPORT_DISCONNECTED'); assert.equal(end.send_actions_accepted, 1);
+  assert.ok(Number.isFinite(Date.parse(end.observed_at)));
+  const second = await f.connect({ respond });
+  await until(() => f.events.filter(e => e.type === 'account_verified').length === 2);
+  second.send(beat(status(true)));
+  await until(() => f.events.at(-1)?.received_events === 0);
+  assert.equal(f.events.at(-1).send_actions_accepted, 0);
+  assert.equal(f.queries.filter(q => q.action === outbound.action).length, 1);
+});
+
+test('a missing heartbeat ends the window at the last online sample, not at timeout', async t => {
+  const f = await receiver(t, { heartbeatTimeoutMs: 180 }), ws = await f.connect();
+  await until(() => f.events.some(e => e.type === 'account_verified'));
+  ws.send(beat(status(true)));
+  await until(() => f.events.some(e => e.type === 'observation_ended'));
+  const end = f.events.find(e => e.type === 'observation_ended');
+  assert.equal(end.reason, 'STATUS_GAP');
+  assert.equal(end.observed_online_ms, f.events.findLast(e => e.type === 'status').observed_online_ms);
+  assert.equal(f.queries.filter(q => q.action === 'get_login_info').length, 1);
+});
+
+test('offline before the identity reply cannot authorize a plan', async t => {
+  const f = await receiver(t, { plan: livePlan({ steps: [outbound] }), targets: liveTargets({ private: [10002] }) });
+  const ws = await f.connect({ respond: q => q.action === 'get_login_info' ? undefined : base[q.action] });
+  await until(() => f.queries.some(q => q.action === 'get_login_info'));
+  ws.send(beat(status(false)));
+  ws.send(JSON.stringify({ echo: f.queries.at(-1).echo, status: 'ok', retcode: 0, data: base.get_login_info }));
+  await until(() => f.events.some(e => e.code === 'ACCOUNT_WENT_OFFLINE'));
+  assert.equal(f.queries.some(q => q.action === outbound.action), false);
+  assert.equal(f.events.some(e => e.type === 'account_verified'), false);
+});
+
+test('a timed out inbox send stays interrupted and no following send runs', async t => {
+  const inbox = join(temporary(t), 'live-inbox');
+  const f = await receiver(t, { inbox, pollMs: 10, settleMs: 0, stepTimeoutMs: 120,
+    stepDelayMs: 0, targets: liveTargets({ private: [10002] }) });
+  writeFileSync(join(inbox, 'send.json'), JSON.stringify({ steps: [outbound, outbound] }));
+  await f.connect();
+  await until(() => f.queries.some(q => q.action === outbound.action));
+  assert.ok(existsSync(join(inbox, 'running', 'send.json')));
+  await until(() => existsSync(join(inbox, 'interrupted', 'send.json')));
+  assert.ok(f.events.some(e => e.code === 'MUTATION_OUTCOME_UNKNOWN'));
+  assert.equal(finished(f).interrupted, true);
+  assert.equal(f.queries.filter(q => q.action === outbound.action).length, 1);
+  assert.equal(existsSync(join(inbox, 'done', 'send.json')), false);
 });
 
 test('live test validates a plan offline and reports designated target counts without echoing them', async t => {

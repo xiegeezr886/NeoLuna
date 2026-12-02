@@ -19,7 +19,11 @@ export class QzoneFailure extends Error {
     this.numbers = numbers.map(n => Number.isSafeInteger(n) && Math.abs(n) <= 2147483647 ? n : null);
   }
 }
-export const qzoneReason = error => error instanceof QzoneFailure ? ` (${[error.stage, ...error.numbers].filter(x => x !== null).join(' ')})` : '';
+export const qzoneReason = (...errors) => {
+  const parts = errors.filter(e => e instanceof QzoneFailure).map(e => [e.stage, ...e.numbers].filter(x => x !== null).join(' '));
+  return parts.length ? ` (${parts.join('; ')})` : '';
+};
+const routed = (route, error) => error instanceof QzoneFailure ? new QzoneFailure(`${route} ${error.stage}`, error.numbers) : error;
 export function gtk(key) { let hash = 5381; for (const c of key) hash = (hash * 33 + c.charCodeAt(0)) | 0; return hash & 0x7fffffff; }
 export class Qzone {
   constructor(bot, account, { fetcher = fetch, timeoutMs = 10000, maxBytes = 2 * 1024 * 1024 } = {}) {
@@ -32,8 +36,8 @@ export class Qzone {
       return { token: String(gtk(pskey)), cookie: `p_uin=o${this.account}; uin=${this.account}; p_skey=${pskey}; skey=${skey}` };
     } catch { throw new ApiError(1503, 'Independent Qzone session keys are unavailable', 'QZONE_AUTH_UNAVAILABLE'); }
   }
-  async request(path, method, params, auth) {
-    const url = new URL(`https://h5.qzone.qq.com/proxy/domain/${path}`);
+  async request(path, method, params, auth, origin = 'https://h5.qzone.qq.com') {
+    const url = new URL(`${origin}/proxy/domain/${path}`);
     url.searchParams.set('g_tk', auth.token);
     const form = new URLSearchParams(params);
     if (method === 'GET') for (const [k, v] of form) url.searchParams.set(k, v);
@@ -63,16 +67,24 @@ export class Qzone {
     const base = 'taotao.qzone.qq.com/cgi-bin/';
     const referrer = `https://user.qzone.qq.com/${self}`;
     if (action === 'get_qzone_msg_list') {
+      const query = { uin: target, ftype: '0', sort: '0', pos: String(p.pos), num: String(p.num), replynum: '0', code_version: '1', format: 'json' };
       try {
-        const r = await this.request(`${base}emotion_cgi_msglist_v6`, 'GET', { uin: target, ftype: '0', sort: '0', pos: String(p.pos),
-          num: String(p.num), replynum: '0', code_version: '1', format: 'json' }, auth);
+        let r;
+        try { r = await this.request(`${base}emotion_cgi_msglist_v6`, 'GET', query, auth); }
+        catch (legacy) {
+          // The h5 gateway answers -10000 ("too many users") on its taotao.qzone.qq.com route;
+          // the user.qzone.qq.com gateway fronts taotao.qq.com and is not limited that way.
+          if (!(legacy instanceof QzoneFailure && legacy.stage === 'code' && legacy.numbers[0] === -10000)) throw legacy;
+          try { r = await this.request('taotao.qq.com/cgi-bin/emotion_cgi_msglist_v6', 'GET', query, auth, 'https://user.qzone.qq.com'); }
+          catch (fallback) { throw Object.assign(new Error('both routes failed'), { routes: [routed('legacy', legacy), routed('user', fallback)] }); }
+        }
         if (!Array.isArray(r.msglist)) throw new QzoneFailure('shape');
         return { total: safeNumber(r.total), msglist: r.msglist.map(x => {
           if (typeof x.tid !== 'string' || !x.tid || typeof x.content !== 'string') throw new QzoneFailure('shape item');
           return { tid: x.tid, content: x.content, time: safeNumber(x.created_time), comment_num: safeNumber(x.cmtnum ?? 0),
             is_private: Number(x.secret ?? 0) !== 0, images: (x.pic ?? []).map(p => p.url3 || p.url2 || p.url1 || p.smallurl).filter(x => typeof x === 'string') };
         }) };
-      } catch (error) { throw new ApiError(1500, `Qzone list request or response validation failed${qzoneReason(error)}`, 'QZONE_READ_FAILED'); }
+      } catch (error) { throw new ApiError(1500, `Qzone list request or response validation failed${qzoneReason(error, ...(error.routes ?? []))}`, 'QZONE_READ_FAILED'); }
     }
     return uncertainEffect(async () => {
       if (action === 'send_qzone_msg') {

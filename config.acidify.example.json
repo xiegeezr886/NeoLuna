@@ -11,6 +11,21 @@
   },
   "acidify": {
     "loginTimeoutMs": 180000,
+    "sessionRenewal": {
+      "enabled": false,
+      "intervalMs": 7200000,
+      "timeoutMs": 90000,
+      "drainTimeoutMs": 30000
+    },
+    "safety": {
+      "loginMinIntervalMs": 300000,
+      "offlineCooldownMs": 1800000,
+      "rpcMinIntervalMs": 500,
+      "mutationMinIntervalMs": 3000,
+      "mutationsPerMinute": 10,
+      "duplicateWindowMs": 60000,
+      "unknownCooldownMs": 60000
+    },
     "appInfoPath": "data/acidify/appinfo.json",
     "signer": {
       "url": "http://127.0.0.1:8081/",

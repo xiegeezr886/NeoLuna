@@ -16,16 +16,21 @@ export class AcidifyBackend extends EventEmitter {
     this.capabilities = { segments: ['text', 'at', 'face', 'reply', 'image', 'record', 'video', 'json'], recall: true, simulated: false,
       actions: Object.keys(operations), qzone: 'experimental_http', live_verified: false };
   }
-  status() { return { online: this.state === 'online', good: this.state === 'online' && !this.lastFailure,
+  status() { return { online: this.state === 'online', good: this.state === 'online' && !this.lastFailure && !this.sessionRenewal?.busy,
     neoluna: { backend: this.kind, simulated: false, state: this.state, signer: this.signerState,
       signer_failure: this.signerFailure ?? null,
       unsigned_profile: this.config.acidify.signer?.unsignedProfile ?? null,
       online_basis: 'login_and_offline_events', protocol_connection_observed: false,
       terminal_failure: this.terminalFailure ?? null,
+      account_safety: this.accountSafety ?? null,
+      offline_category: this.offlineCategory ?? null,
+      session_renewal: this.sessionRenewal ?? null,
+      session_transport: this.sessionTransport ?? null,
       last_failure: this.lastFailure ?? null, live_verified: false } }; }
   assertReady() {
     if (this.state !== 'online' || !this.child?.connected || this.stopping || this.terminal)
       throw new ApiError(1503, 'QQ account is not online', 'OFFLINE');
+    if (this.sessionRenewal?.busy) throw new ApiError(1503, 'Session renewal is in progress; request was not sent', 'SESSION_RENEWING');
   }
   failure(code) {
     this.lastFailure = /^[A-Z_]{1,64}$/.test(code) ? code : 'WORKER_ERROR';
@@ -72,6 +77,8 @@ export class AcidifyBackend extends EventEmitter {
         while ((end = stderr.indexOf('\n')) >= 0) {
           const line = stderr.slice(0, end).trim(); stderr = stderr.slice(end + 1);
           if (line === 'NEOLUNA_SIGNER_FATAL') { this.signerState = 'failed'; this.endSession(this.signerFailure ?? 'SIGNER_FAILED'); }
+          const offline = /^NEOLUNA_OFFLINE:([A-Z_]{1,64})$/.exec(line);
+          if (offline) { this.offlineCategory = offline[1]; this.failure(offline[1]); }
           const signerMatch = /^NEOLUNA_SIGNER_FATAL:([A-Z_]{1,64})$/.exec(line);
           if (signerMatch) {
             this.signerState = 'failed';
@@ -90,6 +97,9 @@ export class AcidifyBackend extends EventEmitter {
           else { this.state = m.value; this.emit('state', this.state); }
         }
         else if (m.type === 'signer' && m.value === 'responded' && this.signerState !== 'failed') this.signerState = m.value;
+        else if (m.type === 'safety' && isObject(m.value)) this.accountSafety = m.value;
+        else if (m.type === 'session_renewal' && isObject(m.value)) { this.sessionRenewal = m.value; this.emit('session_renewal', m.value); }
+        else if (m.type === 'session_transport' && isObject(m.value)) { this.sessionTransport = m.value; this.emit('session_transport', m.value); }
         else if (m.type === 'qr') this.emit('qr', m.path);
         else if (m.type === 'qr_state' && ['UNKNOWN', 'CONFIRMED', 'CODE_EXPIRED', 'WAITING_FOR_SCAN', 'WAITING_FOR_CONFIRMATION', 'CANCELLED'].includes(m.value)) this.emit('qr_state', m.value);
         else if (m.type === 'login_failure' && isObject(m.value) && /^[A-Z_]{1,64}$/.test(m.value.code))
