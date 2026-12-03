@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { openSync, closeSync, readSync, fstatSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { openSync, closeSync, readSync, fstatSync, statSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { version } from './version.js';
 import { operations } from './operations.js';
@@ -24,8 +24,7 @@ export function sourceConfig(root, file) {
 
 // Read only the bounded tail, including PowerShell's UTF-16 LE tee output.
 // Only interpret fixed observer state records; never return log lines or error text.
-export function observation(source, now) {
-  if (source.backend === 'mock') return { state: 'mock', at: null };
+function observerLog(source, now) {
   let fd;
   try {
     fd = openSync(join(source.dir, 'live-test.log'), 'r');
@@ -50,6 +49,28 @@ export function observation(source, now) {
     return { state, at: Math.floor(mtimeMs) };
   } catch { return { state: 'unknown', at: null }; }
   finally { if (fd !== undefined) closeSync(fd); }
+}
+
+// Liveness has two sources. The observer log above only exists while the live
+// test runner is up; a real deployment runs `src/cli.js`, which writes no such
+// log. The protocol worker rewrites traffic.json every ten seconds while a
+// session is up, so its mtime is the heartbeat there. last-offline.json is
+// written at the instant a session ends, which is what separates "still online"
+// from "wrote its final snapshot and exited".
+const trafficFreshMs = 30000;
+export function observation(source, now) {
+  if (source.backend === 'mock') return { state: 'mock', at: null };
+  const fromLog = observerLog(source, now);
+  if (fromLog.state !== 'unknown') return fromLog;
+  try {
+    const { mtimeMs } = statSync(join(source.dir, 'traffic.json'));
+    if (now - mtimeMs > trafficFreshMs) return { state: 'unknown', at: Math.floor(mtimeMs) };
+    let offlineAt = 0;
+    try { offlineAt = Number(JSON.parse(readFileSync(join(source.dir, 'last-offline.json'), 'utf8')).time) * 1000; }
+    catch { /* no session has ended yet */ }
+    const ended = Number.isFinite(offlineAt) && offlineAt > 0 && Math.abs(mtimeMs - offlineAt) < 5000;
+    return { state: ended ? 'offline' : 'online', at: Math.floor(mtimeMs) };
+  } catch { return { state: 'unknown', at: null }; }
 }
 
 const hours = 24, hourMs = 3600000;
