@@ -20,18 +20,47 @@
     "safety": {
       "loginMinIntervalMs": 300000,
       "offlineCooldownMs": 1800000,
+      "maxOfflineCooldownMs": 21600000,
       "rpcMinIntervalMs": 500,
       "mutationMinIntervalMs": 3000,
       "mutationsPerMinute": 10,
       "duplicateWindowMs": 60000,
       "unknownCooldownMs": 60000
     },
-    "appInfoPath": "data/acidify/appinfo.json",
+    "risk": {
+      "enabled": true,
+      "activeHours": [8, 23],
+      "warmupMs": 120000,
+      "sessionMaxMs": 0,
+      "messagesPerHour": 120,
+      "messagesPerPeerPerHour": 20,
+      "jitterMs": 300,
+      "allowSensitive": false
+    },
+    "readCache": {
+      "enabled": true,
+      "listTtlMs": 120000,
+      "memberListTtlMs": 60000,
+      "profileTtlMs": 300000,
+      "maxEntries": 512
+    },
+    "readBudget": {
+      "enabled": true,
+      "membersPerMinute": 15,
+      "profilePerMinute": 8,
+      "listsPerMinute": 15
+    },
+    "commands": {
+      "enabled": true,
+      "statusTrigger": "#nl"
+    },
+    "appInfoPath": "docs/verification/appinfo-linux-54395.json",
     "signer": {
-      "url": "http://127.0.0.1:8081/",
+      "url": "http://127.0.0.1:18081/",
       "format": "legacy",
-      "protocolVersion": "REPLACE_WITH_VERIFIED_MATCHING_VERSION",
+      "protocolVersion": "3.2.35-54395",
       "timeoutMs": 5000,
+      "unsignedProfile": "linux-54395-basic",
       "unsignedCommands": []
     }
   }

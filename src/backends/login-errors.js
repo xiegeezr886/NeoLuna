@@ -50,3 +50,21 @@ export function offlineReason(reason) {
   ].find(([pattern]) => pattern.test(text))?.[1] ?? 'KICKED_REASON_UNCLASSIFIED';
   return { text, category };
 }
+
+// SnowLuma and NapCat both surface a forced offline as OneBot `notice_type:
+// 'bot_offline'` with a short tag and a description. We keep the same shape but
+// send our own wording: the server's raw text stays in the account data
+// directory, and the application still gets a machine-readable tag plus a
+// human-readable line it can act on.
+const offlineNotices = {
+  KICKED_VERIFICATION_REQUIRED: '服务器要求安全验证，本次会话已结束',
+  KICKED_OTHER_DEVICE: '账号在其他设备登录，本次会话已结束',
+  KICKED_RISK_CONTROL: '服务器以风控理由终止了本次会话',
+  KICKED_SESSION_EXPIRED: '服务器判定本次会话已失效',
+  KICKED_SELF_INITIATED: '账号已主动退出登录',
+  KICKED_REASON_UNCLASSIFIED: '服务器终止了本次会话，原因未分类'
+};
+
+export function offlineNotice(category) {
+  return offlineNotices[category] ?? '会话已结束';
+}

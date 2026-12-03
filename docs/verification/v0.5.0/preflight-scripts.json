@@ -1,0 +1,13 @@
+{
+  "configuration_valid": true,
+  "backend": "mock",
+  "network_started": false,
+  "live_login": "NOT_TESTED",
+  "signature_validity": "NOT_TESTED",
+  "scripts_configured": 1,
+  "scripts_executed": false,
+  "checks": [
+    "configuration",
+    "token_presence"
+  ]
+}

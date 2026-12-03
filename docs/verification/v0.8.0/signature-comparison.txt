@@ -1,0 +1,11 @@
+Isolated signer VM, same 5-byte input for both builds.
+Input: cmd=wtlogin.trans_emp seq=1 body=01020304
+Bridge: /opt/neoluna-signer/libneoluna-sign.so (entry offset supplied per build)
+
+build 3.2.19-39038  entry 0x5ADE220  code=0  token=  extra=  sign(32B)=c1c7d59b626d40e08181cbb74bc53737055ca100c711f4c047223326332d4653
+build 3.2.35-54395  entry 0x6856284  code=0  token=  extra=  sign(48B)=bd74e6fa24ea4048210d5ae93e4ff4aad39a60e0655746ee2c2d28bc77ef9a22b25bcebf7e4c1b1617e69f157f1ed9fc
+
+Conclusion: both entry points execute and write a length-prefixed signature
+(out[0x2ff] length, sign at out[0x200]). The signature length changes between
+builds (32 -> 48 bytes), so a module cannot sign for a different declared build.
+Not verified: whether QQ accepts either signature.

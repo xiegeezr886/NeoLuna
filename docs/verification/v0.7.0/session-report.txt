@@ -1,0 +1,5 @@
+﻿Account diagnostics  C:\Users\OMEN\Documents\NeoLuna\data\live-[ACCOUNT]
+Last offline        2026-12-02T11:39:41.000Z  KICKED_SESSION_EXPIRED
+Server text         下线通知: 你的账号当前登录已失效，请重新登录。
+Notes
+- Server considered the session expired. Compare the phone notification time; do not assume the cause without it.

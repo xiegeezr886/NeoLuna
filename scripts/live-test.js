@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -96,13 +96,22 @@ destination was designated with --allow-*. --inbox also runs plans dropped into 
   })();
   const stop = reason => { void close(reason).catch(() => { process.exitCode = 1; }); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
+  // The console proves liveness from <dataDir>/live-test.log, so the runner writes
+  // its own observer records there instead of relying on the operator to tee stdout
+  // into the right path. Non-JSON lines are ignored by the reader.
+  const logPath = join(config.dataDir, 'live-test.log');
+  const emit = value => {
+    const line = typeof value === 'string' ? value : JSON.stringify(value);
+    console.log(line);
+    try { appendFileSync(logPath, `${line}\n`); } catch { /* Diagnostics only. */ }
+  };
   try {
-    console.log(JSON.stringify({ type: 'plan_mode', startup_steps: options.plan?.steps.length ?? 0, inbox: options.inbox, designated }));
+    emit({ type: 'plan_mode', startup_steps: options.plan?.steps.length ?? 0, inbox: options.inbox, designated });
     observer = await startLiveObserver({ url: config.reverseWs.url, account: config.account, token: config.reverseWs.token,
       targets: options.targets, plan: options.plan, inbox: options.inbox ? join(config.dataDir, 'live-inbox') : undefined,
       heartbeatTimeoutMs: 3 * config.reverseWs.heartbeatMs + 5000,
       report(event) {
-        console.log(JSON.stringify(event));
+        emit(event);
         if (event.type === 'failure') { process.exitCode = 1; stop(); }
       }
     });
@@ -111,18 +120,18 @@ destination was designated with --allow-*. --inbox also runs plans dropped into 
     store = new Store(join(config.dataDir, 'messages.sqlite'), `acidify:${config.account}`);
     const backend = new AcidifyBackend(config);
     gateway = new Gateway(config, backend, store);
-    backend.on('qr', path => console.log(`Independent QQ login QR: ${path}`));
-    backend.on('qr_state', state => console.log(JSON.stringify({ type: 'qr_state', state })));
-    backend.on('login_failure', failure => console.log(JSON.stringify({ type: 'login_failure', ...failure })));
-    backend.on('session_renewal', status => console.log(JSON.stringify({ type: 'session_renewal', time: Date.now(), ...status })));
-    backend.on('session_transport', status => console.log(JSON.stringify({ type: 'session_transport', ...status })));
+    backend.on('qr', path => emit(`Independent QQ login QR: ${path}`));
+    backend.on('qr_state', state => emit({ type: 'qr_state', state }));
+    backend.on('login_failure', failure => emit({ type: 'login_failure', ...failure }));
+    backend.on('session_renewal', status => emit({ type: 'session_renewal', time: Date.now(), ...status }));
+    backend.on('session_transport', status => emit({ type: 'session_transport', ...status }));
     backend.on('state', state => {
-      console.log(JSON.stringify({ type: 'backend_state', state }));
+      emit({ type: 'backend_state', state });
       if (state === 'offline' && !stopping) { process.exitCode = 1; stop('ACCOUNT_WENT_OFFLINE'); }
     });
     gateway.on('diagnostic', d => console.error(`Diagnostic: ${d.code}`));
     await gateway.start();
-    if (!stopping) console.log('Waiting for QR login and read-only checks. Ctrl+C stops this test.');
+    if (!stopping) emit('Waiting for QR login and read-only checks. Ctrl+C stops this test.');
     await finished;
   } finally {
     await close();

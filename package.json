@@ -1,18 +1,20 @@
 {
   "name": "neoluna",
-  "version": "0.5.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
-  "description": "External personal-account protocol exploration with a OneBot v11 gateway",
+  "description": "OneBot v11 gateway for a personal QQ account, with pluggable protocol backends",
   "engines": { "node": ">=24.0.0" },
   "scripts": {
-    "console": "node scripts/console.js",
     "start": "node src/cli.js",
     "demo": "node scripts/demo.js",
+    "console": "node scripts/console.js",
     "doctor": "node scripts/doctor.js",
     "probe:signer": "node scripts/probe-signer.js",
     "inspect:profile": "node scripts/inspect-signing-profile.js",
     "list:actions": "node scripts/list-actions.js",
+    "report": "node scripts/session-report.js",
+    "traffic": "node scripts/traffic-report.js",
     "check:config": "node src/cli.js --check",
     "test:live": "node scripts/live-test.js",
     "test": "node --test --test-concurrency=1 test/*.test.js"

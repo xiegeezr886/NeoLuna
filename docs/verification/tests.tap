@@ -1,0 +1,197 @@
+TAP version 13
+# Subtest: send/read/reply/recall use persistent conversation-bound IDs
+ok 1 - send/read/reply/recall use persistent conversation-bound IDs
+  ---
+  duration_ms: 3.9767
+  type: 'test'
+  ...
+# Subtest: offline, unsupported content and suffix variants never send
+ok 2 - offline, unsupported content and suffix variants never send
+  ---
+  duration_ms: 0.7361
+  type: 'test'
+  ...
+# Subtest: send failure does not fabricate success and is journaled as outcome unknown
+ok 3 - send failure does not fabricate success and is journaled as outcome unknown
+  ---
+  duration_ms: 0.8883
+  type: 'test'
+  ...
+# Subtest: get_msg rejects unrepresentable real_id instead of truncating it
+ok 4 - get_msg rejects unrepresentable real_id instead of truncating it
+  ---
+  duration_ms: 0.6738
+  type: 'test'
+  ...
+# Subtest: mapping failure after backend acceptance is reported as unknown, never safely retryable
+ok 5 - mapping failure after backend acceptance is reported as unknown, never safely retryable
+  ---
+  duration_ms: 1.0849
+  type: 'test'
+  ...
+# Subtest: pinned package exports required public APIs and can snapshot its own empty session offline
+ok 6 - pinned package exports required public APIs and can snapshot its own empty session offline
+  ---
+  duration_ms: 5.7825
+  type: 'test'
+  ...
+# Subtest: actual Acidify Bot can be constructed and subscribed without logging in
+ok 7 - actual Acidify Bot can be constructed and subscribed without logging in
+  ---
+  duration_ms: 10.1874
+  type: 'test'
+  ...
+# Subtest: adapter maps outgoing builders and keeps 64-bit values as decimal strings
+ok 8 - adapter maps outgoing builders and keeps 64-bit values as decimal strings
+  ---
+  duration_ms: 0.6632
+  type: 'test'
+  ...
+# Subtest: incoming conversion refuses partial text when an unsupported segment is present
+ok 9 - incoming conversion refuses partial text when an unsupported segment is present
+  ---
+  duration_ms: 0.1763
+  type: 'test'
+  ...
+# Subtest: configuration prevents implicit live networking, credential URLs and protocol mismatches
+ok 10 - configuration prevents implicit live networking, credential URLs and protocol mismatches
+  ---
+  duration_ms: 5.7568
+  type: 'test'
+  ...
+# Subtest: real reverse WS: headers, full path, lifecycle, echo, events, heartbeat and reconnect
+ok 11 - real reverse WS: headers, full path, lifecycle, echo, events, heartbeat and reconnect
+  ---
+  duration_ms: 214.7745
+  type: 'test'
+  ...
+# Subtest: rejected authentication cannot dispatch actions or become account online
+ok 12 - rejected authentication cannot dispatch actions or become account online
+  ---
+  duration_ms: 14.0167
+  type: 'test'
+  ...
+# Subtest: CQ escapes are decoded once and round trip without turning text into segments
+ok 13 - CQ escapes are decoded once and round trip without turning text into segments
+  ---
+  duration_ms: 1.1649
+  type: 'test'
+  ...
+# Subtest: strings, single objects, arrays, and auto_escape have distinct correct behavior
+ok 14 - strings, single objects, arrays, and auto_escape have distinct correct behavior
+  ---
+  duration_ms: 0.782
+  type: 'test'
+  ...
+# Subtest: malformed, lossy, unknown and empty messages fail instead of partial sending
+ok 15 - malformed, lossy, unknown and empty messages fail instead of partial sending
+  ---
+  duration_ms: 0.3926
+  type: 'test'
+  ...
+# Subtest: explicit HTTP signer sends exact bytes and returns actual Acidify SignResult
+ok 16 - explicit HTTP signer sends exact bytes and returns actual Acidify SignResult
+  ---
+  duration_ms: 35.5884
+  type: 'test'
+  ...
+# Subtest: only explicitly configured unsigned commands return not_required without HTTP
+ok 17 - only explicitly configured unsigned commands return not_required without HTTP
+  ---
+  duration_ms: 0.2409
+  type: 'test'
+  ...
+# Subtest: critical login/send commands cannot bypass signing via the unsigned list
+ok 18 - critical login/send commands cannot bypass signing via the unsigned list
+  ---
+  duration_ms: 0.7041
+  type: 'test'
+  ...
+# Subtest: v2 uses its exact schema and rejects unsuccessful/empty signatures
+ok 19 - v2 uses its exact schema and rejects unsuccessful/empty signatures
+  ---
+  duration_ms: 11.4535
+  type: 'test'
+  ...
+# Subtest: signer HTTP errors, empty bytes, invalid hex, wrong version, redirects and timeouts terminate worker before send
+    # Subtest: http
+    ok 1 - http
+      ---
+      duration_ms: 262.2696
+      type: 'test'
+      ...
+    # Subtest: empty
+    ok 2 - empty
+      ---
+      duration_ms: 257.6406
+      type: 'test'
+      ...
+    # Subtest: hex
+    ok 3 - hex
+      ---
+      duration_ms: 245.0854
+      type: 'test'
+      ...
+    # Subtest: version
+    ok 4 - version
+      ---
+      duration_ms: 243.8349
+      type: 'test'
+      ...
+    # Subtest: redirect
+    ok 5 - redirect
+      ---
+      duration_ms: 251.1342
+      type: 'test'
+      ...
+    # Subtest: timeout
+    ok 6 - timeout
+      ---
+      duration_ms: 406.3679
+      type: 'test'
+      ...
+    1..6
+ok 20 - signer HTTP errors, empty bytes, invalid hex, wrong version, redirects and timeouts terminate worker before send
+  ---
+  duration_ms: 1667.6286
+  type: 'test'
+  ...
+# Subtest: mapping preserves uint64, deduplicates, survives restart and isolates accounts
+ok 21 - mapping preserves uint64, deduplicates, survives restart and isolates accounts
+  ---
+  duration_ms: 21.0198
+  type: 'test'
+  ...
+# Subtest: message and event persist atomically; duplicate push adds no second event
+ok 22 - message and event persist atomically; duplicate push adds no second event
+  ---
+  duration_ms: 0.7328
+  type: 'test'
+  ...
+# Subtest: int32 exhaustion fails without wrapping or reusing IDs
+ok 23 - int32 exhaustion fails without wrapping or reusing IDs
+  ---
+  duration_ms: 0.3543
+  type: 'test'
+  ...
+# Subtest: unfinished side effects become unknown after restart, not retried
+ok 24 - unfinished side effects become unknown after restart, not retried
+  ---
+  duration_ms: 14.757
+  type: 'test'
+  ...
+# Subtest: session snapshots have monotonic revisions and last committed state after restart
+ok 25 - session snapshots have monotonic revisions and last committed state after restart
+  ---
+  duration_ms: 14.2582
+  type: 'test'
+  ...
+1..25
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3008.8047

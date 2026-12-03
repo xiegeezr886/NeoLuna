@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-01T12:23:34.218Z",
+  "node": "v24.22.3",
+  "sqlite": "3.54.1",
+  "acidify": {
+    "version": "1.7.3",
+    "license": "GPL-3.0-only",
+    "sha256": "7e940fc47620459e44aa037f3847620a43625eb89c0cdc53c9e71bacaf2bf1de",
+    "missingExports": [],
+    "sessionRoundtrip": true
+  },
+  "signingPolicy": {
+    "core_version": "1.7.3",
+    "source_commit": "20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61",
+    "platform": "unclassified",
+    "protected_commands": 432,
+    "known_required_commands": 432,
+    "explicit_unsigned_commands": 0,
+    "unknown_command_behavior": "SIGNATURE_REQUIRED"
+  },
+  "offlinePackageCheck": "passed",
+  "qqConnection": "NOT_TESTED",
+  "signatureValidity": "NOT_TESTED",
+  "officialQQClientAccess": "NOT_REQUESTED",
+  "note": "Only public classes/session serialization were exercised; no Bot login or signer request was made."
+}

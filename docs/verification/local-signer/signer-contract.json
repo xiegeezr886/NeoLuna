@@ -1,0 +1,14 @@
+{
+  "result": "LOCAL_SIGNER_CONTRACT_PASSED",
+  "authenticated": true,
+  "protocol_version": "3.2.19-39038",
+  "module_sha256": "129a5f92575a3ca86e00e03359df48abb40357234f67813bf5cfb1113022068b",
+  "qq_login": "NOT_STARTED",
+  "signature_validity": "NOT_VERIFIED_WITH_QQ",
+  "sample": {
+    "command": "wtlogin.trans_emp",
+    "signature_bytes": 32,
+    "token_bytes": 0,
+    "extra_bytes": 0
+  }
+}

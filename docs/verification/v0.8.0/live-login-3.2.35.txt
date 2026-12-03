@@ -1,0 +1,65 @@
+Live login — first confirmed session on the rebuilt identity
+============================================================
+账号            [ACCOUNT]
+构建            3.2.35-54395 (AppInfo SubAppId 537391511, AppClientVersion 54395)
+签名模块        wrapper.node sha256 dc5209e2…, 入口 0x6856284, 签名形态 48 字节
+签名服务        Debian VM, /opt/neoluna-signer, SIGNER_READY (3.2.35-54395)
+数据目录        data/live-[ACCOUNT]-54395
+
+时间线（UTC，来自 live-test 日志）
+----------------------------------
+04:41:17.551  connected                 OneBot 回环接收端就绪
+04:41:17.557  status online=false       网关已连上，尚未登录
+04:41:17.xxx  backend_state awaiting_user / QR 写入 login-qr.png
+04:41:32~    status online=false       每 15s 一次心跳，登录等待中
+04:42:17.xxx  qr_state WAITING_FOR_CONFIRMATION
+04:42:2x.xxx  qr_state CONFIRMED
+04:42:2x.xxx  backend_state online      核心完成上线初始化
+04:42:29      session-health.json        online_since = credential_issued_at + 1.28s
+04:42:32.588  status online=true good=true
+04:42:32.709  account_verified          account=[ACCOUNT]
+
+关键证据
+--------
+credential_issued_at  1796272948000  (= 2026-12-03T04:42:28Z)
+online_since          1796272949282
+session-health        transport.retries=0, heartbeat_failures=0, last_event=null
+risk                   warmup 120s 生效，counts 全 0
+read_cache            已启用，entries=0（尚未有业务查询）
+
+这次登录证明了什么
+------------------
+1. 3.2.35-54395 的 wrapper.node 入口 0x6856284 是正确的：原生函数返回了长度前缀
+   合法的 48 字节签名，且服务端没有拒绝。
+2. AppInfo 的 SubAppId = 537391511（取自官方 package.json 的 appid.linux）被接受。
+   此前这是整条链路上唯一一个推断值。
+3. AppInfo / signer.protocolVersion / unsignedProfile / 模块版本 四者一致时，
+   登录与上线初始化可以走通。
+
+这次登录没有证明什么
+--------------------
+1. 没有证明长期在线：会话在写这份记录时仍在线，2.5h/6h 边界尚未到达。
+2. 没有证明全部命令的签名有效：只覆盖登录与初始化实际走到的那批命令。
+3. 没有证明消息收发：本轮测试器只做 get_version_info / get_status / get_login_info。
+
+设备身份（2026-12-03 补测）
+--------------------------
+新数据目录生成的是**全新的设备档案**，不是复用旧档案：
+
+| | 旧会话 data/live-[ACCOUNT] | 新会话 data/live-[ACCOUNT]-54395 |
+| --- | --- | --- |
+| deviceName | `Lagrange-85a1df` | `Lagrange-b7b062` |
+| guid | 与右不同（16 字节随机） | 与左不同 |
+| AppInfo | 3.2.19-39038 | 3.2.35-54395 |
+
+而手机侧的实际观察是：**没有弹出任何新设备确认/安全提示，登录设备列表仍然显示原来那台老设备。**
+
+这两条放在一起只有一个解释方向：QQ 的"登录设备"列表按客户端机型/平台归并，同一台机器上的两个 Linux 会话在界面上是同一条记录，**它不能用来判断服务端有没有把这次登录当成新设备**。
+
+由此削弱的一假设：
+- H3（设备新颖性）在"登录门"上不成立。用一个全新 GUID + 全新设备名 + 新构建登录，没有付出任何额外验证代价，也没有被拒绝。如果设备新颖性是 2.5h 踢线的触发条件，这一次应该是最坏的情况，而它没有受到任何惩罚。
+- 换构建没有让账号"重新变成新设备"，升级本身是低成本的。
+
+仍然保留的可能：
+- 2.5h 事件如果是"长期行为"层面的评分，仍可能与设备有关，但那不再是"新设备"这一条。
+

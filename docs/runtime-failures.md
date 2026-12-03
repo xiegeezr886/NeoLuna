@@ -1,6 +1,6 @@
 # 协议运行终止与发送结果
 
-适用于 NeoLuna 0.5.0、固定 `@acidify/core` 1.7.3。验证日期：2026-12-01（Asia/Shanghai）。下文描述本地实现及替代核心测试，不代表真实 QQ 验收。
+适用于 NeoLuna 0.7.0、固定 `@acidify/core` 1.7.3。验证日期：2026-12-01（Asia/Shanghai）。下文描述本地实现及替代核心测试，不代表真实 QQ 验收。
 
 ## 在线状态的依据
 
@@ -24,9 +24,25 @@
 
 父进程收到终止信号后锁定终止状态，拒绝所有尚未完成的 RPC，禁止新的协议调用。后续迟到的 `online`、消息、二维码或结果 IPC 不会恢复运行。退出码仍能在 stderr 丢失时提供已知故障的分类；如果多个通道先后提供信息，具体终止码可补充最先看到的 IPC 断开诊断。
 
+正常停止（不是被踢）时，工作进程会先调用核心 `offline()` 上报下线并关闭连接，最多等待 1.5 秒；该调用期间的离线事件按主动停止处理，不计入终端故障。失败时记录 `GRACEFUL_OFFLINE_FAILED` 后照常退出。
+
 这个行为也适用于登录尚未完成时出现的离线事件：不再继续等待登录期限，不转发尚未确认身份的消息。其他终止路径包括签名错误、工作进程异常、启动或 RPC 超时。父进程正常停止期间，启动等待也会及时结束。
 
 OneBot 连接可以继续接收本地状态查询和心跳；OneBot 重连不会重新启动账号登录。需要处理原因后，由用户重新运行程序。2026-12-02 增加同一系统用户下跨目录的账号进程锁、持久登录冷却与业务请求保护，具体参数及范围见 [个人号稳定性调整](personal-account-stability.md)。账号锁不覆盖其他系统用户、主机或旧进程。
+
+## 本地风险策略拒绝
+
+`acidify.risk` 在调用核心之前拒绝请求，属于“未发送”，不会进入未知结果路径，也不消耗 `acidify.safety` 的额度：
+
+| 错误码 | retcode | 含义 |
+| --- | --- | --- |
+| `SENSITIVE_ACTION_BLOCKED` | 1405 | 动作属于敏感面（空间、群文件、公告、精华），且 `allowSensitive` 为 `false` |
+| `RISK_WARMUP` | 1429 | 登录预热期内尝试变更类动作 |
+| `OUTSIDE_ACTIVE_HOURS` | 1429 | 不在配置的活跃时段 |
+| `HOURLY_SEND_BUDGET`、`PEER_SEND_BUDGET` | 1429 | 小时或单会话发送预算用尽 |
+| `SESSION_CYCLE_DUE` | 1503 | 已达到配置的单会话时长，只允许只读请求 |
+
+这些是本地拒绝，条件满足后可以重试；它们不表示服务端收到了请求。策略见 [风控面复核与调整](risk-control-route.md)。
 
 ## 发送结果如何分类
 
@@ -52,4 +68,4 @@ IPC 和 stderr 是不同通道，无法还原服务端事件的绝对先后顺�
 - `test/adapter.test.js`：调用核心前验证、64 位序列号保留、异常及回执映射失败的保守分类。
 - 保存的核心源码位于 `research/2026-12-01/phase2/LagrangeDev--acidify/`，提交 `20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61`。相关文件为 `acidify-core/src/commonMain/kotlin/org/ntqqrev/acidify/` 下的 `MessageOps.kt`、`internal/context/PacketContext.kt`、`event/internal/KickTransformer.kt`。
 
-测试没有使用真实账号或签名服务，没有读取官方 QQ 会话，也没有向 QQ 发送消息。完整执行结果见 `docs/verification/v0.5.0/`。
+测试没有使用真实账号或签名服务，没有读取官方 QQ 会话，也没有向 QQ 发送消息。完整执行结果见 `docs/verification/v0.7.0/`。

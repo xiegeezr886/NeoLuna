@@ -30,30 +30,51 @@ export function normalizeIncoming(core, message) {
     meta: { clientSequence: String(message.clientSequence), random: message.random, messageUid: String(message.messageUid) } };
 }
 
+// Identity queries an OneBot application is most likely to repeat per message.
+// Caching them collapses the fan-out before it becomes one OIDB call per event.
+const cachedReads = { get_group_info: 'list', get_group_member_info: 'members', get_stranger_info: 'profile' };
+
 export class AcidifyAdapter {
-  constructor(bot, account, { uploadRoot = 'data/uploads', media, qzone } = {}) {
+  constructor(bot, account, { uploadRoot = 'data/uploads', media, qzone, cache } = {}) {
     this.bot = bot; this.account = account; this.media = media ?? new MediaFiles(uploadRoot, coreApi);
-    this.qzone = qzone ?? new Qzone(bot, account);
+    this.qzone = qzone ?? new Qzone(bot, account); this.cache = cache;
+  }
+  cached(key, kind, load, force = false) {
+    return this.cache ? this.cache.get(key, kind, load, { force }) : Promise.resolve().then(load);
   }
   invoke(name, p, context = {}) {
-    return executeOperation(this.bot, name, p, { ...context, core: coreApi, media: this.media, qzone: this.qzone, request: requestData });
+    const run = () => executeOperation(this.bot, name, p, { ...context, core: coreApi, media: this.media, qzone: this.qzone, request: requestData });
+    const kind = cachedReads[name];
+    // no_cache is the caller's explicit "I need it now" and must reach the core.
+    if (!kind || !this.cache) return run();
+    return this.cached(`${name}|${JSON.stringify(p)}`, kind, run, p.no_cache === true);
   }
   recall(ref) {
     return uncertainEffect(() => ref.scene === 'private' ? this.bot.recallFriendMessage(BigInt(ref.peer), BigInt(ref.sequence)) : this.bot.recallGroupMessage(BigInt(ref.peer), BigInt(ref.sequence)));
   }
   async loginInfo() {
-    const info = await this.bot.fetchUserInfoByUin(BigInt(this.account));
-    return { user_id: safeNumber(this.account), nickname: info.nickname };
+    return this.cached(`login_info|${this.account}`, 'profile', async () => {
+      const info = await this.bot.fetchUserInfoByUin(BigInt(this.account));
+      return { user_id: safeNumber(this.account), nickname: info.nickname };
+    });
   }
-  async friends() { return (await this.bot.getFriends()).map(x => ({ user_id: safeNumber(x.uin), nickname: x.nickname, remark: x.remark })); }
-  async groups() { return (await this.bot.getGroups()).map(x => ({ group_id: safeNumber(x.uin), group_name: x.name, member_count: x.memberCount, max_member_count: x.capacity })); }
+  async friends() {
+    return this.cached(`friends|${this.account}`, 'list', async () =>
+      (await this.bot.getFriends()).map(x => ({ user_id: safeNumber(x.uin), nickname: x.nickname, remark: x.remark })));
+  }
+  async groups() {
+    return this.cached(`groups|${this.account}`, 'list', async () =>
+      (await this.bot.getGroups()).map(x => ({ group_id: safeNumber(x.uin), group_name: x.name, member_count: x.memberCount, max_member_count: x.capacity })));
+  }
   async members(group, noCache = false) {
-    const members = await this.bot.getGroupMembers(BigInt(group), noCache);
-    if (!members) throw new ApiError(1404, 'Group not found', 'GROUP_NOT_FOUND');
-    return members.map(x => ({ group_id: safeNumber(group), user_id: safeNumber(x.uin), nickname: x.nickname,
-      card: x.card, sex: 'unknown', age: 0, area: '', join_time: safeNumber(x.joinedAt), last_sent_time: safeNumber(x.lastSpokeAt),
-      level: String(x.level), role: ({ OWNER: 'owner', ADMIN: 'admin', MEMBER: 'member' })[x.role.name] ?? 'member',
-      unfriendly: false, title: x.specialTitle, title_expire_time: 0, card_changeable: false }));
+    return this.cached(`members|${group}`, 'members', async () => {
+      const members = await this.bot.getGroupMembers(BigInt(group), noCache);
+      if (!members) throw new ApiError(1404, 'Group not found', 'GROUP_NOT_FOUND');
+      return members.map(x => ({ group_id: safeNumber(group), user_id: safeNumber(x.uin), nickname: x.nickname,
+        card: x.card, sex: 'unknown', age: 0, area: '', join_time: safeNumber(x.joinedAt), last_sent_time: safeNumber(x.lastSpokeAt),
+        level: String(x.level), role: ({ OWNER: 'owner', ADMIN: 'admin', MEMBER: 'member' })[x.role.name] ?? 'member',
+        unfriendly: false, title: x.specialTitle, title_expire_time: 0, card_changeable: false }));
+    }, noCache === true);
   }
   async send(scene, peer, message, references = {}) {
     // Validate all segments before entering the builder so unsupported content cannot partially send.

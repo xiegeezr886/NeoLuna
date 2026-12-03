@@ -1,0 +1,70 @@
+﻿TAP version 13
+# Subtest: risk policy validates options and keeps all local thresholds explicit
+ok 1 - risk policy validates options and keeps all local thresholds explicit
+  ---
+  duration_ms: 1.554
+  type: 'test'
+  ...
+# Subtest: every worker method maps to one risk class
+ok 2 - every worker method maps to one risk class
+  ---
+  duration_ms: 0.2483
+  type: 'test'
+  ...
+# Subtest: disabled policy leaves requests untouched
+ok 3 - disabled policy leaves requests untouched
+  ---
+  duration_ms: 1.4445
+  type: 'test'
+  ...
+# Subtest: warm-up blocks mutations but never reads
+ok 4 - warm-up blocks mutations but never reads
+  ---
+  duration_ms: 0.4704
+  type: 'test'
+  ...
+# Subtest: sensitive surfaces are denied until explicitly allowed
+ok 5 - sensitive surfaces are denied until explicitly allowed
+  ---
+  duration_ms: 0.1958
+  type: 'test'
+  ...
+# Subtest: active hours gate mutations, support overnight windows and let reads through
+ok 6 - active hours gate mutations, support overnight windows and let reads through
+  ---
+  duration_ms: 0.2188
+  type: 'test'
+  ...
+# Subtest: hourly and per-conversation send budgets are enforced without consuming rejected attempts
+ok 7 - hourly and per-conversation send budgets are enforced without consuming rejected attempts
+  ---
+  duration_ms: 0.2194
+  type: 'test'
+  ...
+# Subtest: session length cap marks the cycle and blocks mutations only
+ok 8 - session length cap marks the cycle and blocks mutations only
+  ---
+  duration_ms: 0.146
+  type: 'test'
+  ...
+# Subtest: jitter is bounded by the configured maximum
+ok 9 - jitter is bounded by the configured maximum
+  ---
+  duration_ms: 0.1731
+  type: 'test'
+  ...
+# Subtest: a new session resets per-run counters but keeps the configured policy
+ok 10 - a new session resets per-run counters but keeps the configured policy
+  ---
+  duration_ms: 0.1875
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 136.7911

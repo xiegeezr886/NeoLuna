@@ -15,12 +15,16 @@ import { temporary, until } from './helpers.js';
 
 const fastSafety = { loginMinIntervalMs: 0, offlineCooldownMs: 0, rpcMinIntervalMs: 0,
   mutationMinIntervalMs: 0, mutationsPerMinute: 120, duplicateWindowMs: 0, unknownCooldownMs: 0 };
-function backendFor(t, mode, { directory = temporary(t), safety = fastSafety, sessionRenewal = { enabled: mode.startsWith('renewal-') } } = {}) {
+function backendFor(t, mode, { directory = temporary(t), safety = fastSafety, risk, offlineMarker, sendLog,
+  sessionRenewal = { enabled: mode.startsWith('renewal-') } } = {}) {
   const backend = new AcidifyBackend({ account: '10001', dataDir: directory, acidify: {
-    appInfo: JSON.parse(AppInfo.Bundled.Linux_39038.toJson()), signer: {}, loginTimeoutMs: 1000, safety, sessionRenewal
+    appInfo: JSON.parse(AppInfo.Bundled.Linux_39038.toJson()), signer: {}, loginTimeoutMs: 1000, safety, sessionRenewal,
+    ...(risk ? { risk } : {})
   } }, { forkWorker: (file, args, options) => fork(file, args, { ...options,
     execArgv: ['--import', new URL('./fixtures/worker-core-stub.js', import.meta.url).href],
-    env: { ...options.env, USERPROFILE: join(directory, 'home'), HOME: join(directory, 'home'), NEOLUNA_TEST_WORKER_MODE: mode }
+    env: { ...options.env, USERPROFILE: join(directory, 'home'), HOME: join(directory, 'home'), NEOLUNA_TEST_WORKER_MODE: mode,
+      ...(offlineMarker ? { NEOLUNA_TEST_OFFLINE_MARKER: offlineMarker } : {}),
+      ...(sendLog ? { NEOLUNA_TEST_SEND_LOG: sendLog } : {}) }
   }) });
   return { directory, backend };
 }
@@ -126,6 +130,46 @@ test('worker enforces send deduplication at the RPC boundary', { timeout: 10000 
     await assert.rejects(backend.send('private', '10002', message, {}), { code: 'DUPLICATE_ACTION', retcode: 1429 });
     assert.equal(backend.status().online, true);
     assert.equal(backend.status().neoluna.account_safety.profile_bound, true);
+  } finally { await backend.stop(); }
+});
+
+test('worker closes the QQ session cleanly instead of dropping the socket', { timeout: 10000 }, async t => {
+  const marker = join(temporary(t), 'graceful-offline.marker');
+  const { backend } = backendFor(t, 'online', { offlineMarker: marker });
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    await backend.stop();
+    assert.equal(readFileSync(marker, 'utf8'), 'graceful');
+    assert.equal(backend.status().online, false);
+    assert.equal(backend.status().neoluna.terminal_failure ?? null, null);
+  } finally { await backend.stop(); }
+});
+
+test('worker applies the risk profile before any protocol request is sent', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'online', { risk: { enabled: true, warmupMs: 60000 } });
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    await assert.rejects(backend.send('private', '10002', [{ type: 'text', data: { text: 'too early' } }], {}),
+      { code: 'RISK_WARMUP', retcode: 1429 });
+    assert.deepEqual(await backend.friends(), []);
+    const risk = backend.status().neoluna.risk_control;
+    assert.equal(risk.enabled, true);
+    assert.equal(risk.blocked, 1);
+    assert.equal(risk.counts.message, 0);
+    assert.equal(risk.counts.read, 1);
+  } finally { await backend.stop(); }
+});
+
+test('worker denies sensitive surfaces by default and exposes the local policy', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'online', { risk: { enabled: true, warmupMs: 0 } });
+  try {
+    await backend.start(); await until(() => backend.status().online);
+    await assert.rejects(backend.invoke('send_qzone_msg', { content: 'not from a Linux desktop QQ' }, {}),
+      { code: 'SENSITIVE_ACTION_BLOCKED', retcode: 1405 });
+    const risk = backend.status().neoluna.risk_control;
+    assert.equal(risk.policy.allowSensitive, false);
+    assert.equal(risk.counts.sensitive, 0);
+    assert.equal(risk.blocked, 1);
   } finally { await backend.stop(); }
 });
 
@@ -289,4 +333,72 @@ test('real worker and OneBot WS deliver requests, approve once, change a group a
     await gateway.stop(); for (const ws of server.clients) ws.terminate();
     await new Promise(resolve => server.close(resolve)); store.close();
   }
+});
+
+test('worker records emitted requests and cache absorption in traffic.json', { timeout: 10000 }, async t => {
+  const { directory, backend } = backendFor(t, 'online');
+  try {
+    await backend.start();
+    await until(() => backend.status().online);
+    await backend.invoke('get_group_info', { group_id: '20001', no_cache: false });
+    await backend.invoke('get_group_info', { group_id: '20001', no_cache: false });
+    await backend.invoke('get_group_info', { group_id: '20001', no_cache: true });
+  } finally { await backend.stop(); }
+  // The snapshot is written on stop as well as on a timer, so the counters
+  // survive a normal shutdown and a cache hit is visible next to the requests.
+  const traffic = JSON.parse(readFileSync(join(directory, 'traffic.json'), 'utf8'));
+  assert.equal(traffic.total, 3);
+  assert.equal(traffic.by_action.get_group_info, 3);
+  assert.equal(traffic.by_family.lists, 3);
+  assert.equal(traffic.cache.hits, 1);
+  assert.equal(traffic.cache.misses, 2);
+  // A clean stop is recorded too, so a later report can separate "the operator
+  // shut it down" from "the server cut the session".
+  const history = readFileSync(join(directory, 'offline-history.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(history.at(-1).category, 'PLANNED_STOP');
+  assert.ok(Number.isFinite(history.at(-1).online_ms));
+});
+
+test('#nl is answered locally and never forwarded to the OneBot application', { timeout: 15000 }, async t => {
+  const directory = temporary(t);
+  const sendLog = join(directory, 'sent.txt');
+  const { backend } = backendFor(t, 'status-command', { directory, sendLog });
+  const forwarded = [];
+  backend.on('message', message => forwarded.push(message));
+  try {
+    await backend.start();
+    await until(() => backend.status().online, 10000);
+    // The stub injects the #nl message inside this call, which can only happen
+    // once the worker is online — no timer race.
+    await backend.loginInfo();
+    await until(() => existsSync(sendLog) && readFileSync(sendLog, 'utf8').includes('Neoluna 状态'), 10000);
+    await backend.stop();
+    const reply = readFileSync(sendLog, 'utf8');
+    assert.match(reply, /^Neoluna 状态\n/);
+    assert.match(reply, /\n版本: \d+\.\d+\.\d+\n/);
+    assert.match(reply, /\n平台: /);
+    assert.match(reply, /\n运行时长: \d+ 分钟 \d{2} 秒$/);
+    assert.ok(!forwarded.some(m => m.message?.some(s => s.data?.text === '#nl')),
+      'the command must not reach the application, or it would answer twice');
+  } finally { await backend.stop(); }
+});
+
+test('a forced offline reaches the application as a bot_offline notice', { timeout: 10000 }, async t => {
+  const { backend } = backendFor(t, 'offline-query');
+  const events = [];
+  backend.on('event', event => events.push(event));
+  try {
+    await backend.start();
+    await until(() => backend.status().online, 8000);
+    // This stub mode fires the account-offline callback from inside getFriends.
+    await backend.friends().catch(() => {});
+    await until(() => events.some(e => e.body?.notice_type === 'bot_offline'), 8000);
+    const notice = events.find(e => e.body?.notice_type === 'bot_offline').body;
+    assert.equal(notice.post_type, 'notice');
+    assert.equal(notice.tag, 'KICKED_REASON_UNCLASSIFIED', 'the category is the machine-readable tag');
+    assert.ok(Number.isInteger(notice.time) && notice.time > 0);
+    assert.ok(typeof notice.message === 'string' && notice.message.length > 0);
+    assert.ok(!JSON.stringify(notice).includes('private account reason'),
+      "the server's raw text must not be forwarded to the application");
+  } finally { await backend.stop(); }
 });

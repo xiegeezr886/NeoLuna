@@ -1,0 +1,10 @@
+NeoLuna OFFLINE DEMO — all accounts and messages below are simulated.
+EVENT {"time":1796127814,"self_id":10001,"post_type":"meta_event","meta_event_type":"lifecycle","sub_type":"connect"}
+get_version_info {"status":"ok","retcode":0,"data":{"app_name":"NeoLuna","app_version":"0.3.0","protocol_version":"v11"},"echo":1}
+get_status {"status":"ok","retcode":0,"data":{"online":false,"good":true,"neoluna":{"backend":"mock","simulated":true,"state":"simulated","transport_connected":true,"connections":1,"queued_actions":0,"cancelled_actions":0,"health_issues":[]}},"echo":2}
+get_login_info {"status":"ok","retcode":0,"data":{"user_id":10001,"nickname":"NeoLuna 离线模拟账号"},"echo":3}
+send_private_msg {"status":"ok","retcode":0,"data":{"message_id":7},"echo":4}
+get_msg {"status":"ok","retcode":0,"data":{"time":1796127814,"message_type":"private","message_id":7,"real_id":7,"sender":{"user_id":10001,"nickname":"NeoLuna 离线模拟账号"},"message":[{"type":"text","data":{"text":"NeoLuna 外置 OneBot 本地测试"}}],"raw_message":"NeoLuna 外置 OneBot 本地测试","neoluna":{"source":"local_snapshot","recalled":false}},"echo":5}
+EVENT {"time":1796127814,"self_id":10001,"post_type":"message","message_type":"private","sub_type":"friend","message_id":8,"user_id":10002,"message":[{"type":"text","data":{"text":"这是一条离线模拟消息"}}],"raw_message":"这是一条离线模拟消息","font":0,"sender":{"user_id":10002,"nickname":"模拟好友","sex":"unknown","age":0},"neoluna":{"simulated":true}}
+unsupported segment {"status":"failed","retcode":1405,"data":null,"message":"Unsupported message segment: image","wording":"UNSUPPORTED_SEGMENT","echo":7}
+Offline exchange complete; persisted message_id=7. Repeat the demo to verify IDs continue increasing.

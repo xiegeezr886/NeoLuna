@@ -22,3 +22,4 @@ signer/
 id_ed25519*
 login-qr*.png
 .env.*
+promo/

@@ -1,0 +1,14 @@
+{
+  "version": "3.2.19-39038",
+  "architecture": "linux-x86_64",
+  "offset": "0x5ADE220",
+  "sha256": "129a5f92575a3ca86e00e03359df48abb40357234f67813bf5cfb1113022068b",
+  "size": 113273952,
+  "package_sha512": "49175b7a0197cb5730962bd8e0c77e7a84bb5a546f6780322f9278600700ba0a625544dd0704ad579bcfdf5bd934eaef7d69c2998d0c7ff481477db44c50aca5",
+  "package_member": "./opt/QQ/resources/app/wrapper.node",
+  "source_commit": "c0b515853d6f8de5b28c757d4cdccb8e145f8dc9",
+  "dependencies": {
+    "libbugly.so": "b4c78ae60326e7c68b9f026d5c43a8db1ad19ab4069a11a3468a498b9ee8599d",
+    "libcrbase.so": "5c4ef5b297291301eb40c4ae48d31083830132b146bac3c21a68e080ec71fc8e"
+  }
+}

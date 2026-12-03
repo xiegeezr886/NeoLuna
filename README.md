@@ -1,41 +1,257 @@
-# NeoLuna
+# NeoLuna OneBot 网关原型
 
-NeoLuna 是外置 OneBot v11 网关原型，使用反向 WebSocket 连接机器人应用。协议适配器运行在独立进程，消息与事件保存在网关自己的 SQLite 数据库中。网关不注入已安装的 QQ，不读取其本地聊天数据库。
+这是为“普通 QQ 个人号”提供 OneBot v11 接入的探索程序。0.8.0 起有三个后端：`mock`（离线模拟）、`acidify`（纯外置、不注入、自己登录）、`upstream`（不持有会话，代理一个由官方客户端持有登录的上游）。已接入消息、群管理、申请处理、公告、群文件、精华、回应、基础 QQ 空间动作和本地自定义脚本。**2026-12-02 已通过外置网关登录普通 QQ 小号，并用 OneBot v11 核对账号、收到一条真实私聊。** 主动发送、群消息及其他业务功能仍待实号验收。见[实测记录](docs/verification/local-signer/README.md)。
 
-本地网页控制台：运行 `pnpm console`，打开 <http://127.0.0.1:6712/>，可查看消息流量、筛选事件、搜索动作模板及检查本机连接。指定账号与端口的方法见[控制台使用说明](docs/web-console.md)。
+**0.8.0 变更：路线保持 Acidify（纯外置、不注入）；协议身份从 `3.2.19-39038` 升级到官方 `3.2.35-54395`，签名模块从同一个 RPM 重新提取；新增读缓存与读预算，把重复身份查询的扇出收敛在本地。** “不触发风控”在这条路线上做不到——上限是“更慢被发现、更好恢复”。注入式路线（SnowLuma / NapCat 类）不是替代方案：它把“踢下线”换成了“高频 OIDB → 封号 7 天”，SnowLuma 源码里有实证。取舍、证据和判别方法见 [技术路线重构](docs/risk-control-route-v2.md)，签名细节见[本地签名环境](docs/local-signer.md)。
 
-## 离线运行
+源码位于 `src/`。已有 SnowLuma 压缩包和 `research/` 保留为研究资料，程序不加载它们。
 
-需要 Node.js 24 或以上版本和 pnpm。在仓库根目录运行：
+2026-12-02 增加个人号稳定性保护：账号互斥、设备信息提前保存、跨重启登录/离线冷却，以及统一业务请求限额、重复发送拦截和未知结果冷却。旧配置自动采用保守默认值。最近的“登录已失效”记录不足以确认风控根因，这些保护也不保证零风控。接入路线、参数和仍未受控的核心重连见 [个人号稳定性调整](docs/personal-account-stability.md)。
 
-```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm demo
+2026-12-03 复核了整条路线的风控面，并新增 `acidify.risk`：活跃时段、登录预热、敏感面（QZone、群文件、公告、精华）默认拒绝、小时与单会话发送预算、请求抖动，以及下线时写入本次会话的风险计数快照。同一轮补上了停止时的干净下线（调用核心 `offline()` 而不是丢弃 socket）、同一天反复被踢时的指数退避（30 分钟起、翻倍、上限 6 小时）和 `pnpm report` 下线诊断。结论是这条路线无法做到“不触发风控”：2.5 小时/6 小时踢下线和手机安全提示属于服务端信任判定，本地代码只能收敛触发面、留下可归因证据并降低恢复成本。需要零风控时应改用官方机器人接口，能力与代价见 [风控面复核与调整](docs/risk-control-route.md)。
+
+**0.8.0 对上一段的修正：** 上一段把“Acidify 自己登录”当成不可变前提。当前路线仍是 Acidify，但结论要按“哪一类风控”拆开：协议重实现怕的是会话信任（踢下线），注入式实现怕的是请求扇出（封号）。后者与注入无关，其防线（读缓存 + 并发上限）已经搬到这条路上。此外，3.2.35-54395 身份已完成实号登录验证。见 [技术路线重构](docs/risk-control-route-v2.md)。
+
+针对约 2.5 小时、6 小时下线且手机 QQ 出现安全提示的反馈，新增票据签发时间、心跳错误码与重连记录，并提供默认关闭的实验性 A1 续期。尚未证实定时续期能解决该安全验证，未进行真实账号长期在线验收；详见上述说明及[本轮验证记录](docs/verification/session-maintenance/README.md)。
+
+## 后端
+
+| 后端 | 谁持有 QQ 会话 | 风控面 | 状态 |
+| --- | --- | --- | --- |
+| `mock` | 没有会话 | 无（不连 QQ） | 离线演示 |
+| `acidify` | NeoLuna 自己（Acidify 协议重实现） | 会话信任（第 2–6 层），2.5h/6h 定时踢线 | **当前路线** |
+| `upstream` | 上游 OneBot 实现背后的官方客户端 | 会话信任消失，换成高频 OIDB 扇出封号 | 保留为对照，不接生产配置 |
+
+`upstream` 不登录 QQ，只把 OneBot v11 动作与事件代理给一个上游（NapCat / LLOneBot 等客户端内实现）。它解决的是“会话不像官方客户端”这一类问题，但换来了另一类：SnowLuma 源码记录过“每条消息一次 0xfe7_3、>1k/h → 封号 7 天”。**本项目不采用这条路线**，原因是它违反不注入边界，而且它唯一的有效防线（读缓存 + 并发上限）与注入无关，已经搬到 Acidify 上（`src/read-cache.js`、`src/read-budget.js`）。
+
+配置里的 `acidify` 与 `upstream` 两个块互斥，写错会直接报错而不是静默忽略。上游断开时：读请求返回 `UPSTREAM_OFFLINE`，写请求返回 `OUTCOME_UNKNOWN`，不会自动重发。
+
+## 内置指令
+
+`acidify.commands` 默认开启。当**整条消息**就是 `#nl`（纯文本、不含 @ 或引用）时，网关自己回一条状态，并且不再把这条消息转发给 OneBot 应用：
+
+```
+Neoluna 状态
+版本: 0.8.0
+平台: win32-x64
+运行时长: 5 小时 20 分钟
+```
+
+运行时长按三档显示，每档只保留两个单位：不满 1 小时显示`分钟 秒`，不满 1 天显示`小时 分钟`，满 1 天显示`天 小时`。
+
+- 只匹配整条消息：`#nl 帮我看看`、`你好 #nl` 都不算指令，照常转发；大小写不敏感（`#NL` 也认）。
+- 自己发的也算：在「我的电脑」里发 `#nl` 是最快的自检方式。
+- 每条会话有 5 秒回复冷却（`commands.cooldownMs`），连发不会刷屏。
+- `swallow` 默认 `true`：命中后不再转发给 OneBot 应用，避免它重复回一遍。要像 SnowLuma 那样"回复但不吞"，设成 `false`。
+- **不受登录预热限制**：`warmupMs` 是挡应用刚上线就干活的，而人在打字恰好是相反的信号。发送预算、频率限制、`traffic` 统计仍然照算，不是绕过限流的后门。
+- 关闭：`"commands": { "enabled": false }`；改触发词：`"statusTrigger": "#status"`。
+
+## 立即运行
+
+本机 AstrBot 已安装，接入配置与启动方法见 [AstrBot 接入说明](docs/astrbot.md)。使用 `& ./scripts/start-astrbot.ps1` 启动双方；管理面板位于 `http://127.0.0.1:6185/`。
+
+本地网页控制台：运行 `pnpm console` 后打开 `http://127.0.0.1:6712/`。可查看消息流量、事件日志及动作目录，并执行本地连接自检。见[控制台使用说明](docs/web-console.md)。
+
+本机依赖已安装。进入项目目录运行：
+
+```powershell
+node scripts/demo.js
+```
+
+演示会在 `127.0.0.1` 的临时端口启动 OneBot 应用端，再启动网关，自动完成鉴权、查询、模拟发送、读取消息、模拟接收和不支持消息段的报错，然后退出。**所有账号、消息均为模拟数据，不连接 QQ。** 重复运行可以看到消息 ID 继续增长；数据保存在 `data/demo/`。
+
+其他命令：
+
+```powershell
 pnpm test
+pnpm doctor
+pnpm check:config
+pnpm list:actions
+pnpm report
+pnpm traffic
+pnpm start
 ```
 
-演示会启动一个本地 OneBot 应用，模拟收发、查询消息并退出；不连接 QQ。要将自己的 OneBot 应用连接到模拟后端，可以参考 `config.mock.json` 中的反向 WebSocket 地址。示例里的 token 仅用于本机模拟。
+`pnpm report` 读取账号目录的下线与会话快照，输出下线分类、在线时长、票据年龄、传输计数和本次会话的风险计数；同时汇总 `offline-history.jsonl`（每次会话结束一行），给出被踢会话时长的中位数与离散度，并给出 `fixed_boundary`（像票据/定时边界）、`variable`（像评分判定）、`insufficient_data`（样本不足）的判读。只读本地文件，不联网。默认目录是 `data/`，其他账号用 `node scripts/session-report.js --data data/live-[ACCOUNT]`，`--json` 便于脚本处理。
 
-## 接口与测试范围
+`pnpm traffic` 读取同一个目录下的 `traffic.json`，回答一个更具体的问题：**这个进程到底往外发了多少请求**。它按动作族（`members` / `profile` / `lists` / `messages`）给出平均每小时、近一小时与每分钟峰值，并给出读缓存吸收了多少重复查询。判定阈值（默认 300/h 警告、1000/h 严重）是本项目自己的护栏，不是腾讯公布的参数；达到严重级别时脚本以退出码 1 结束。
 
-- 基础动作包括状态、登录信息、好友和群列表、消息收发与撤回。`get_msg` 按网关分配的消息编号查询本地已保存记录，不会同步登录前的历史。
-- 群管理、申请处理、公告、群文件、精华消息、表情回应及实验性 QQ 空间功能见 [动作说明](docs/feature-actions.md)。用 `pnpm list:actions` 可以查看扩展动作及参数。
-- `examples/custom-actions.mjs` 展示如何注册可信本地脚本。`docs/runtime-failures.md` 说明离线、超时和发送结果未知时的处理。
+`pnpm start` 使用 `config.mock.json`，连接已有机器人应用的反向 WebSocket 地址。应用端需监听 `ws://127.0.0.1:6700/onebot/v11/ws` 并配置同一 token，或修改配置中的完整 URL。这个命令会常驻等待连接，按 Ctrl+C 退出。
 
-开发环境用普通 QQ 测试账号验证过登录、OneBot 身份查询及一条私聊接收。其余功能的离线测试与实号验收应分别看待。仓库中没有实号数据、第三方 QQ 二进制文件或本机签名服务。
+在另一台机器安装：Node.js 24 或更高版本、pnpm，然后执行 `pnpm install --frozen-lockfile --ignore-scripts`。运行时依赖固定为 Acidify 1.7.3、ws 8.23.1；SQLite 使用 Node 内置模块。`pnpm-lock.yaml` 固定传递依赖。
 
-2026-12-02 增加账号互斥、设备信息提前保存、登录与离线冷却、统一业务限额和重复发送拦截，以及票据年龄、心跳错误码和重连诊断。针对约 2.5 小时、6 小时下线且手机 QQ 出现安全提示的反馈，新增的实验性 A1 续期默认关闭；这些改动尚未验证能消除安全验证或保证长期在线。技术路线与参数见[个人号稳定性说明](docs/personal-account-stability.md)，测试结果见[会话维护验证](docs/verification/session-maintenance/README.md)。
+## 实现范围
 
-## 运行配置
+| 功能 | 离线后端 | Acidify 后端 |
+| --- | --- | --- |
+| OneBot v11 反向通用 WebSocket | 已测试 | 共用已测试网关 |
+| Bearer 鉴权、完整 URL、echo、生命周期、心跳、重连 | 已测试 | 共用已测试网关 |
+| 登录信息、状态、版本、好友/群/成员列表 | 模拟数据 | 已映射实际接口，待实号验收 |
+| 文字、提及、表情、回复、撤回 | 模拟数据 | 已接入实际接口和消息映射 |
+| 图片、SILK 语音、MP4 视频、JSON 卡片发送 | 不模拟 | 已实现，媒体格式与元数据要求见动作说明 |
+| 消息接收与图片下载 | 模拟文字 | 转换文字、提及、表情、媒体、文件、转发引用、卡片等；图片可缓存到自己的目录 |
+| `get_msg` | 本地已存消息快照 | 同一存储层，不自动拉取未知历史 |
+| 群管理、公告、群文件、精华、表情回应 | 不模拟 | 已实现公开接口映射与参数检查 |
+| 好友/入群申请与邀请处理、相关通知 | 不模拟 | 持久化 flag、重复审批保护、未知结果保留 |
+| QQ 空间 | 不模拟 | 实验性 HTTP：文字说说列表、发表、删除、评论、点赞 |
+| 本地脚本扩展动作 | 可运行 | 可调用已支持的 OneBot 动作，使用 `custom_` 前缀 |
+| 临时会话、主动发起好友/入群申请、解散群、合并转发发送 | 未实现 | 明确不宣称支持 |
+| `_async`、`_rate_limited` | 明确报错 | 明确报错 |
 
-模拟模式开箱可用。真实后端配置需要自己的账号、相匹配的 AppInfo，以及有权使用的外部签名接口；见 `config.acidify.example.json`。将示例复制为 `config.local.json` 并在本机填写，凭据通过所配置的环境变量传入。只想检查配置时执行：
+实现的是 OneBot v11 加一组扩展动作，不宣称完整兼容所有插件。46 个新增动作及参数可以通过 `pnpm list:actions` 离线查看，或通过 `neoluna_get_actions` 查询。详细用法、返回值差异与限制见 `docs/feature-actions.md`。支持字符串、单段对象、消息段数组和 `auto_escape`；未知段与参数会报错。无法转换的接收内容会留下诊断，不默默丢弃其中的媒体。
 
-```sh
-node scripts/live-test.js --config config.local.json --check
+脚本示例位于 `examples/custom-actions.mjs`。在配置中加入 `"scripts": ["examples/custom-actions.mjs"]` 后可调用 `custom_ping`；完整离线演示也会验证该动作。脚本在独立 Worker 中运行，有执行期限，但不是操作系统安全沙箱，只加载可信本地代码。
+
+模拟模式 `get_status.online` 始终为 `false`；`good` 表示模拟器是否正常，`neoluna.simulated=true` 明确区分真实账号。扩展动作 `neoluna_get_capabilities` 可读取能力；`live_verified=false` 是当前版本的验证声明，不代表实时在线状态。
+
+`get_status` 额外提供 `neoluna.transport_connected`、连接次数、待执行/已取消动作数、`health_issues`；真实后端还提供 `last_failure` 和 `signer_failure`。状态、版本和能力查询独立于发送队列，发送缓慢时仍可查询。健康故障会保留到本次运行结束，恢复转发不会抹去已经发生过的错误。
+
+真实后端通过 `terminal_failure` 标出导致本次协议运行终止的原因；`online_basis=login_and_offline_events`、`protocol_connection_observed=false` 说明在线判断的依据。`transport_connected` 表示 OneBot WebSocket 连接，不代表 QQ 协议 TCP 连接。
+
+## 外置边界
+
+```mermaid
+flowchart LR
+  Application[OneBot v11 应用] <--> Gateway[NeoLuna 网关]
+  Gateway <--> DB[自己的 SQLite 数据]
+  Gateway <-->|IPC| Worker[独立 Node 协议子进程]
+  Worker <-->|独立账号会话| QQ[QQ 服务端]
+  Worker --> Signer[显式配置的签名服务]
 ```
 
-该命令不启动登录。只读实号测试入口及可选参数见 `node scripts/live-test.js --help`。不要将运行生成的 `data/`、二维码、数据库或本地配置提交到仓库。
+应用代码没有附加 QQ 进程、修改 QQ 文件、读取官方 QQ 会话或加载 SnowLuma 的路径。子进程由 NeoLuna 自己启动，只运行本项目的协议适配代码。**进程隔离不等于操作系统沙箱**，本轮没有做依赖的完整行为审计。
 
-## 依赖与来源
+本机签名器在独立 Debian VM 的自身进程中加载经哈希核对的原版 `wrapper.node` 和两个依赖副本，调用固定签名入口。它不附加或修改已安装 QQ，也不读取其会话；仍依赖官方组件，不能称为完全独立签名算法。来源、隔离和运行方法见 [本地签名环境](docs/local-signer.md)。没有公共签名服务回退。
 
-运行时依赖与完整性校验保存在 `pnpm-lock.yaml`。测试所用的少量上游 Kotlin 源码按固定提交和哈希保存，来源及第三方许可见 [NOTICE](docs/licenses/NOTICE.md)。
+QQ 空间 HTTP 适配使用独立核心获取的自身会话密钥，不读取浏览器或官方客户端 Cookie。接口路径与字段参考附带源码中的纯网页模块，代码不加载该模块。签名策略仍保持严格：新增功能没有扩大无需签名清单；对应服务端协议和签名覆盖仍须实号验证。
+
+## 接真实账号前需具备的材料
+
+小号测试入口 `scripts/live-test.js` 自动启动回环 OneBot 接收端、生成临时 token，只查询版本、状态和实际登录账号。本机签名服务与 AppInfo 已配置：`& ./scripts/start-qq-test.ps1` 做离线检查，加 `-Live` 启动环境并开始真实登录。扫码确认与判定条件见 [真实测试说明](docs/live-testing.md)。
+
+1. 你要使用的普通 QQ 号。
+2. 一个经过核查的签名服务，以及它对应的协议版本。
+3. 与该版本匹配的完整 AppInfo；v2 格式还需要匹配的 QUA。
+4. 与版本匹配的无需签名命令策略。默认清单为空，所有命令要求有效签名；可显式选择下述经过固定源码核对的有限 profile，未知命令仍默认要求签名。profile 尚未通过实号验证。
+
+复制 `config.acidify.example.json` 为 `config.local.json`，填写账号、OneBot 地址和上述材料。示例有占位符，直接运行会失败。
+
+如签名服务明确使用 3.2.19-39038 或 3.2.26-46494，可从固定依赖导出对应 AppInfo，无需读取官方 QQ 安装目录：
+
+```powershell
+node scripts/export-appinfo.js --profile linux-39038 --output data/acidify/appinfo.json
+# 另一个可显式选择的 profile：linux-46494
+```
+
+3.2.35-54395 早于固定依赖的发布，不能导出；它的身份记录在 `docs/verification/appinfo-linux-54395.json`，来自官方 `QQ_3.2.35_261103_x86_64_01.rpm` 的 `package.json`，签名服务侧对应 `module-3.2.35-54395`。`SubAppId` 取自 `appid.linux` 已由实号登录证实，见[本地签名环境](docs/local-signer.md)。
+
+填写好配置后，用户可以手动开启真实网络接入：
+
+```powershell
+$env:NEOLUNA_ONEBOT_TOKEN = '与机器人应用一致的 token'
+node src/cli.js --config config.local.json --check
+node src/cli.js --config config.local.json --live
+```
+
+`--check` 是离线配置检查：校验配置字段、token 是否存在、AppInfo 能否被实际依赖解析、版本声明是否一致、核心对象能否构造和必要 API 是否存在。构造前先取消核心的协程作用域，避免其构造函数调度连接任务；网络拦截测试已验证没有尝试连接。它不登录 QQ，不访问签名服务，不创建数据目录，也不把 token 输出到报告；检查成功不证明签名服务可用。未知配置项会报错，避免拼写错误被静默忽略。
+
+只有显式 `--live` 才允许 Acidify 后端启动。二维码写入自己数据目录中的 `login-qr.png`，终端显示路径，由用户自行扫码；程序不操作现有 QQ 窗口。会话保存在 `credentials.sqlite`，检查登录账号是否匹配配置。网关不自行重复调用登录或重试发送，但固定核心内部会在 TCP 断线后重连并尝试恢复上线，不能把这个行为描述为“完全不自动重新上线”。
+
+登录期限由 `acidify.loginTimeoutMs` 指定，默认 180000 毫秒，允许 1000–900000 毫秒。超时、二维码过期或用户取消会终止本次登录，报告 `LOGIN_TIMEOUT`、`QR_EXPIRED` 或 `QR_CANCELLED`，由用户处理后重新启动。成功登录、正常退出和可捕获退出时清理本轮二维码；强制结束进程可能留下文件，下次取得协议目录锁后会清理旧二维码。
+
+收到核心明确的账号离线事件时，协议子进程清理本轮二维码并以 `ACCOUNT_OFFLINE` 终止；父进程结束待处理调用，拒绝后续操作。迟到的在线状态、消息、二维码和结果不能恢复这次运行。OneBot WebSocket 仍可用于查询离线状态，它的重连不会重启协议子进程。普通 TCP 断线若没有触发账号离线事件，仍受核心内部重连逻辑管理；这里没有新增探测或接管该逻辑。
+
+签名 URL 是**完整请求地址**：legacy 和 SignServer 示例使用根路径，v2 通常应填写 `/api/sign/sec-sign`。`format` 显式选择 `legacy`、`signserver` 或 `lagrange-v2`，不自动猜测格式。需要鉴权时设置 `signer.tokenEnv` 为环境变量名。远端地址要求 TLS，本机回环地址允许明文；拒绝重定向，避免把签名材料转发到其他目标。
+
+legacy 响应要求 `version` 与 `protocolVersion` 完全相同，且 `value.sign/token/extra` 为合法十六进制，签名不得为空。`signserver` 对应已保存源码中只返回 `value.sign/token/extra` 的接口。v2 要求 `code=0` 和 `value.sec_sign/sec_token/sec_extra`；后两种格式不要求响应包含版本，因此版本通常仅来自配置声明，仍需外部核查。如果响应带有版本，三种格式都会检查一致性。v2 的 QUA 还必须与 AppInfo 的平台、版本一致。
+
+`unsignedCommands` 只接受逐条准确命令名，不接受重复项或通配符。固定核心包含 Linux 94 条、Mac 432 条需签名命令；程序根据 AppInfo 选择对应清单，禁止把其中的命令配置成无需签名。无法识别平台时使用两者并集。清单和核心文件 SHA-256 在预检时核对，变更依赖后必须重新核查。清单以外的命令仍默认要求签名，只有显式、经核查的豁免才会返回无需签名；不能把服务报错的命令逐一加入清单来绕过错误。
+
+### 选择有源码依据的有限 profile
+
+```powershell
+node scripts/inspect-signing-profile.js --list
+node scripts/inspect-signing-profile.js --profile linux-39038-basic
+```
+
+工具离线核对 18 个核心服务构造函数、16 个不同命令，输出源码位置、文件哈希和对应签名决策。仅提供 `linux-39038-basic`、`linux-46494-basic`、`linux-54395-basic` 三套 profile，分别绑定固定包中对应的完整 AppInfo；不自动选择，也不证明这些版本当前可登录。
+
+确认实际签名服务与所选版本匹配后，在网关或独立诊断配置的 `signer` 对象中添加：
+
+```json
+"unsignedProfile": "linux-39038-basic",
+"unsignedCommands": []
+```
+
+profile 只为 9 个已核对的上线、心跳、联系人等命令返回无需签名；扫码登录、凭据续约、client key 获取和消息发送仍要求签名。额外手动命令与 profile 合并去重；预检分别报告手动、profile 和实际生效数量。改动 AppId/SubAppId 等身份字段会拒绝使用该 profile。具体清单与剩余外部依赖见 `docs/signing-profiles.md`。
+
+## 单独诊断签名服务
+
+复制 `config.signer.example.json` 为 `config.signer.local.json`，填写对应 AppInfo 和 signer 配置。该配置不需要 QQ 账号或 OneBot token，独立于网关配置。
+
+```powershell
+# 只检查配置和固定核心；不发送 HTTP 请求
+node scripts/probe-signer.js --config config.signer.local.json
+
+# 仅在准备好该服务认可的请求样本后，显式检查 HTTP 契约
+node scripts/probe-signer.js --config config.signer.local.json --fixture data/signer-fixture.json --request
+```
+
+请求样本包含 `command`、int32 `seq`、十六进制 `body`；v2 还需要 `uin` 和 32 位十六进制 `guid`。样本正文最多 1 MiB。程序不会替你抓取 QQ 包、读取客户端会话或生成登录包，也不会自动重试请求。样本会发往你配置的签名服务，不会送到 QQ 服务端。
+
+输出 `CONTRACT_PASSED` 仅表示 HTTP 与响应结构通过，`signature_validity` 仍为 `NOT_TESTED`。输出不含 URL、token、包正文或签名字节。缺少版本、版本不符、超时、重定向、HTTP 错误等会得到具体错误码。完整格式、来源证据和诊断说明见 `docs/signer-integration.md`。
+
+## 可靠性与尚未解决的问题
+
+- Acidify 源码存在捕获签名异常后继续发送的分支。这里的 signer 在 HTTP 错误、超时、非法响应、空签名、版本不符时同步退出整个协议子进程，退出码 `70`，不会把异常交回该捕获分支。本地子进程测试已验证这条保护路径；没有宣称审计完所有底层发包路径。
+- 签名请求成功只表示服务返回了格式正确的数据。密码学有效性与 QQ 是否接受，只有实号试验才能验证。
+- 消息编号由 SQLite 事务分配为正 int32，跨重启不复用；账号和后端隔离，底层 64 位标识以十进制字符串保留。`get_msg.real_id/time` 无法按标准 int32 表示时明确报错，不截断或伪造。
+- 接收消息与事件待发记录一起提交。重连重发尚未完成 WebSocket 写入的事件；写入成功不等于应用已经持久处理，崩溃窗口可能导致重复或丢失应用侧处理，不能承诺 exactly-once。
+- 未开始执行的动作绑定到原 WebSocket，断线后会取消，不在新连接上执行。已经进入协议后端的操作无法因客户端断线而撤销，结果仍记录到自己的动作日志；响应丢失时不要盲目重复发送。
+- 事件存储读取/提交错误会显示为健康故障并定时重试。写入 WebSocket 后提交标记失败，重试可能重复同一个 `message_id`；损坏的待发记录会阻止继续转发并报告错误，不静默跳过。
+- Acidify 自身仍有会丢弃旧事件的有限队列，网关无法恢复进入适配器前丢失的消息。IPC 排队过多时退出子进程，不静默无限堆积；这仍可能丢失尚未保存的事件。
+- 发送结果仅表示收到协议层返回，不证明对方收到。尚未收到可用回执时，终止、超时、核心发送异常、回执字段转换失败或发送后保存失败都返回 `OUTCOME_UNKNOWN`，不会自动重发；输入错误在调用核心前拒绝。父进程已接收的有效回执不因稍后离线被改为失败。`echo` 只是响应关联字段，不是幂等键。具体故障行为见 `docs/runtime-failures.md`。
+- `acidify.risk` 只是在 Worker 的 RPC 入口做本地过滤：被拒绝的请求不进入核心，也不消耗 `acidify.safety` 的额度；但核心内部的心跳、登录初始化、事件补全查询和传输重连不受它控制。
+- `acidify.readCache` 与 `acidify.readBudget` 同样只作用于本进程发出的身份查询：命中缓存不收费，`no_cache` 仍会穿透到核心；它们减少发包数量，不改变服务端对会话的判定。
+- 账号被服务端终止时，网关会向应用投递一条 `notice_type: 'bot_offline'` 事件：`tag` 是分类码（如 `KICKED_SESSION_EXPIRED`），`message` 是本项目自己的说明。**服务器原文仍然只留在账号的 data 目录**，不进日志也不发给应用。这条事件先写入待发表，应用断线时会补投。
+- 会话回调内立即序列化并同步提交到独立数据库，以递增 revision 避免旧快照覆盖。数据库未加密；Windows 上实际保密依赖所在用户目录的 ACL。消息、二维码、凭据均在忽略版本控制的 `data/` 下。
+- CLI 和演示程序使用独立 SQLite 事务锁，阻止两个实例占用同一个数据目录；协议子进程还持有独立目录锁和同一系统用户下的账号锁，避免跨目录重复启动以及父进程异常结束后的短暂重叠。进程结束时操作系统释放锁，不需要删除锁文件。不要在运行中手动删除、复制或移动锁文件；账号锁不覆盖其他系统用户或主机。
+- 登录期间到达的消息先暂存，确认账号身份后转发；缓冲区满时终止本次登录并报告错误。此处和扫码、超时逻辑已通过替代核心的隔离子进程测试，仍需实号验收。
+- 核心登录后的初始化还会获取 client key、访问 QQ 的 HTTPS 票据接口、查询媒体通道和表情信息；即使网关只使用文字功能，也不能省略这些依赖。核心内部还有传输重连和部分初始化请求重试；网关的 `online` 来自登录完成及离线事件，不是底层 TCP 连接的实时探针。
+- 原型没有数据清理策略和生产部署服务。真实账号不要在多个数据目录同时启动；数据库应位于本机磁盘。
+
+## 文件与验证依据
+
+- `src/gateway.js`：反向 WebSocket、心跳、动作队列、事件转发。
+- `src/actions.js`、`src/message.js`：OneBot 动作和消息转换。
+- `src/operations.js`、`src/protocol-events.js`：功能动作、参数、核心映射、请求和通知。
+- `src/media.js`、`src/qzone.js`：自己的上传/下载目录和 QQ 空间 HTTP 适配。
+- `src/scripts.js`、`src/script-worker.js`：显式加载本地自定义动作与执行期限。
+- `src/store.js`：消息编号、事件待发记录、发送日志、会话快照。
+- `src/instance-lock.js`、`src/preflight.js`：目录互斥和离线配置检查。
+- `src/risk-control.js`：动作风险分级、活跃时段、登录预热、发送预算与请求抖动。
+- `src/builtin-commands.js`：`#nl` 状态指令的匹配、格式化与开关。
+- `src/read-cache.js`：读缓存的 single-flight + TTL，收敛重复身份查询的扇出。
+- `src/read-budget.js`：按动作族限制每分钟真正打到核心的查询次数，兜住“每个 key 都是新的”那种扇出。
+- `src/traffic.js`、`scripts/traffic-report.js`：按动作族统计实际发包量与缓存吸收率，判定是否存在扇出。
+- `src/offline-history.js`：会话结束历史与时长离散度判读（票据边界 vs 评分判定）。
+- `scripts/session-report.js`：下线诊断汇总，只读本地快照，不联网。
+- `src/backends/acidify*.js`、`signer.js`：实际协议适配和隔离签名边界。
+- `src/backends/upstream.js`：OneBot v11 上游代理后端，不持有 QQ 会话。
+- `src/backends/signing-policy.json`：与固定核心核对过的需签名命令清单；来源与许可见 `docs/licenses/NOTICE.md`。
+- `src/backends/command-catalog.json`、`unsigned-profiles.js`：基本路径的命令证据、完整 AppInfo 绑定与有限豁免清单。
+- `scripts/probe-signer.js`、`src/signer-probe.js`：独立签名契约诊断，不启动登录或网关。
+- `scripts/appinfo-from-package.py`：从官方包生成 AppInfo，并在 `wrapper.node` 中核对常量出处。
+- `scripts/audit-signing-policy.py`：把需签名命令清单与官方客户端二进制交叉核对，给出「清单更宽」与「客户端独有」两侧的量。
+- `test/`：本地服务、临时数据库、真实依赖导出和子进程的测试。
+- `docs/verification/`：本次运行的原始验证记录。
+- `docs/verification/v0.2.0/`：上一轮增强后的测试与运行记录。
+- `docs/verification/v0.3.0/`：上一轮签名接入改进的完整回归与运行记录。
+- `docs/verification/v0.4.0/`：命令 profile、预检网络隔离与完整回归记录。
+- `docs/verification/v0.5.0/`：功能扩展、自定义脚本、离线终止及完整回归记录。
+- `docs/verification/v0.6.0/`：风险面收敛、策略校验与 Worker 拦截路径的完整回归记录。
+- `docs/verification/v0.7.0/`：干净下线、指数退避、下线诊断与完整回归记录。
+- `docs/verification/v0.8.0/`：3.2.35-54395 身份升级、读缓存与读预算、实号登录与签名形态对比记录。
+- `research/2026-12-01/phase3/`：此前静态证据和接入边界草案；其中“尚未编写”描述的是当时的研究阶段。
+
+接口依据为前期保存的 OneBot v11 规范及本次安装包的实际 `.d.ts`，不是仅依赖宣传说明。Acidify 的许可为 GPL-3.0-only；分发包含它的程序前需要处理相应许可义务，本原型目前为私有探索项目。

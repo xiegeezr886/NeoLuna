@@ -1,0 +1,58 @@
+[
+  {
+    "sha256": "99562d75c10951ad8e0d0acbd35108a69afc9c9d5cfe1a3eae2af51de9afd741",
+    "path": "src/backends/acidify.js"
+  },
+  {
+    "sha256": "cf69d10677bf08d117b589cc7f71e2fb8353edc5da3f0562c1fedd31411a4f87",
+    "path": "src/backends/acidify-worker.js"
+  },
+  {
+    "sha256": "f81b6b7c808fb0315b7d5503c6844dd142944b6a9602a221124d7e4224e8682d",
+    "path": "src/backends/acidify-adapter.js"
+  },
+  {
+    "sha256": "d22ef91c989db0fe22ef320c91279b9a23eeb805ea6c832df88def0f984642ed",
+    "path": "src/operations.js"
+  },
+  {
+    "sha256": "92b55052c19288e3b1ebe4d646f0a8deeadc5cd6aeb7ba25b2f73b3145b3a24b",
+    "path": "src/protocol-events.js"
+  },
+  {
+    "sha256": "5ad7c4c2d80e7ee1d6434bbc2b8718fcc18ef43b121995f332ac8f7279769dbc",
+    "path": "src/media.js"
+  },
+  {
+    "sha256": "a0d6375037603d2b426510e1549d3466b4d5d75f062e4664d120f1100d57d2b6",
+    "path": "src/qzone.js"
+  },
+  {
+    "sha256": "7488b33cb2e17c894692457bfc1315309be4704402fe28a9eb9d90ea80c5d2c4",
+    "path": "src/scripts.js"
+  },
+  {
+    "sha256": "1685248b462a32a11cfe14490b287a4ae5d8696245cfd53202585c2ce7e34e49",
+    "path": "src/script-worker.js"
+  },
+  {
+    "sha256": "e607ab37dc9b22f091875d38c5273e745601e34188829a7bd62cc30fc5ec23a6",
+    "path": "src/actions.js"
+  },
+  {
+    "sha256": "246f18539e2be48c34b2579e85c3af851a851bf94cdef76c961f2908f84c0181",
+    "path": "src/gateway.js"
+  },
+  {
+    "sha256": "4fe95d145b9b2f5ee2ed4afaa04eea8a31bf609f1051d6a1e5abcbe5878b591c",
+    "path": "src/store.js"
+  },
+  {
+    "sha256": "32ee3fd88dfcb473008fc6d0640cba8cd2c6b1c6e794a5cba5656919cf72014a",
+    "path": "node_modules/@acidify/core/dist/acidify-acidify-core.d.ts"
+  },
+  {
+    "sha256": "eff773781e66a214e873d3c1f7bdae82147bc435e1a40ab1f75ab378429b0045",
+    "path": "research/2026-12-01/phase4/snowluma-qzone-reference.ts"
+  }
+]

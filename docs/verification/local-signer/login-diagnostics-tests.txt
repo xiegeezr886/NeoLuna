@@ -1,0 +1,24 @@
+✔ login failures classify exact pinned QR errors without forwarding arbitrary text (1.6666ms)
+✔ network verification error preserves only its category and bounded numeric code (0.2915ms)
+✔ service and web diagnostics read declared numeric fields and omit invalid values (0.2691ms)
+✔ worker buffers events during login, flushes after identity confirmation and removes its QR (395.5885ms)
+✔ worker timeout terminates login and removes the generated QR (1331.3426ms)
+✔ worker cancel terminates login and removes the generated QR (329.4547ms)
+✔ worker signer-fail terminates login and removes the generated QR (339.8984ms)
+✔ worker expired-race terminates login and removes the generated QR (317.0614ms)
+✔ worker cancel-race terminates login and removes the generated QR (359.0117ms)
+✔ worker private-failure terminates login and removes the generated QR (333.4906ms)
+✔ confirmed offline during login terminates the worker without flushing unconfirmed messages (342.851ms)
+✔ confirmed offline-query terminates the actual worker and settles in-flight calls (371.3315ms)
+✔ confirmed offline-send terminates the actual worker and settles in-flight calls (389.4794ms)
+✔ an invalid post-send receipt crosses worker IPC and is journaled as unknown without a message ID (433.498ms)
+✔ OneBot reports unknown in-flight send, refuses queued sends and stays offline across WS reconnect (566.9625ms)
+✔ real worker and OneBot WS deliver requests, approve once, change a group and deliver notices (511.6082ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6653.5325

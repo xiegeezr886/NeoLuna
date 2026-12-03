@@ -1,0 +1,990 @@
+{
+  "version": "0.5.0",
+  "network_started": false,
+  "live_verified": false,
+  "note": "Additional operations; basic send, list, status, version and local get_msg actions are documented in README.",
+  "actions": [
+    {
+      "action": "get_group_info",
+      "standard_v11_name": true,
+      "mutates": false,
+      "core_methods": [
+        "getGroup"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "no_cache",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "get_group_member_info",
+      "standard_v11_name": true,
+      "mutates": false,
+      "core_methods": [
+        "getGroupMember"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "no_cache",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "get_stranger_info",
+      "standard_v11_name": true,
+      "mutates": false,
+      "core_methods": [
+        "fetchUserInfoByUin"
+      ],
+      "params": [
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "no_cache",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "set_group_name",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupName"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "group_name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "set_group_card",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupMemberCard"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "card",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "action": "set_group_admin",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupMemberAdmin"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "enable",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "action": "set_group_ban",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupMemberMute"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "duration",
+          "required": false,
+          "default": 1800
+        }
+      ]
+    },
+    {
+      "action": "set_group_whole_ban",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupWholeMute"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "enable",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "action": "set_group_kick",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "kickGroupMember"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "reject_add_request",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "action": "set_group_special_title",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupMemberSpecialTitle"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "special_title",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "duration",
+          "required": false,
+          "default": -1
+        }
+      ]
+    },
+    {
+      "action": "set_group_leave",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "quitGroup"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "is_dismiss",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "delete_friend",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "deleteFriend"
+      ],
+      "params": [
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "block",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "send_like",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "sendProfileLike"
+      ],
+      "params": [
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "times",
+          "required": false,
+          "default": 1
+        }
+      ]
+    },
+    {
+      "action": "group_poke",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "sendGroupNudge"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "friend_poke",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "sendFriendNudge"
+      ],
+      "params": [
+        {
+          "name": "user_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "_get_group_notice",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getGroupAnnouncements"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "_send_group_notice",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "sendGroupAnnouncement"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "content",
+          "required": true
+        },
+        {
+          "name": "image",
+          "required": false
+        },
+        {
+          "name": "show_edit_card",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "show_tip_window",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "confirm_required",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "is_pinned",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "_del_group_notice",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "deleteGroupAnnouncement"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "notice_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "set_essence_msg",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "setGroupEssenceMessage"
+      ],
+      "params": [
+        {
+          "name": "message_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "delete_essence_msg",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "setGroupEssenceMessage"
+      ],
+      "params": [
+        {
+          "name": "message_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "set_msg_emoji_like",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "setGroupMessageReaction"
+      ],
+      "params": [
+        {
+          "name": "message_id",
+          "required": true
+        },
+        {
+          "name": "emoji_id",
+          "required": true
+        },
+        {
+          "name": "emoji_type",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "set",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "action": "get_essence_msg_list",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getGroupEssenceMessages"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "page",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "page_size",
+          "required": false,
+          "default": 20
+        }
+      ]
+    },
+    {
+      "action": "get_group_root_files",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getGroupFileList"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "start_index",
+          "required": false,
+          "default": 0
+        }
+      ]
+    },
+    {
+      "action": "get_group_files_by_folder",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getGroupFileList"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "folder_id",
+          "required": true
+        },
+        {
+          "name": "start_index",
+          "required": false,
+          "default": 0
+        }
+      ]
+    },
+    {
+      "action": "get_group_file_url",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getGroupFileDownloadUrl"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "get_private_file_url",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getPrivateFileDownloadUrl"
+      ],
+      "params": [
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "required": true
+        },
+        {
+          "name": "file_hash",
+          "required": true
+        },
+        {
+          "name": "is_self_send",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "action": "upload_group_file",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "uploadGroupFile"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "file",
+          "required": true
+        },
+        {
+          "name": "name",
+          "required": true
+        },
+        {
+          "name": "folder",
+          "required": false,
+          "default": "/"
+        }
+      ]
+    },
+    {
+      "action": "upload_private_file",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "uploadPrivateFile"
+      ],
+      "params": [
+        {
+          "name": "user_id",
+          "required": true
+        },
+        {
+          "name": "file",
+          "required": true
+        },
+        {
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "delete_group_file",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "deleteGroupFile"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "rename_group_file",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "renameGroupFile"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "required": true
+        },
+        {
+          "name": "folder_id",
+          "required": false,
+          "default": "/"
+        },
+        {
+          "name": "new_name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "move_group_file",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "moveGroupFile"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "required": true
+        },
+        {
+          "name": "parent_directory",
+          "required": false,
+          "default": "/"
+        },
+        {
+          "name": "target_directory",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "set_group_file_permanent",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "persistGroupFile"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "create_group_file_folder",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "createGroupFolder"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "rename_group_file_folder",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "renameGroupFolder"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "folder_id",
+          "required": true
+        },
+        {
+          "name": "new_name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "delete_group_folder",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "deleteGroupFolder"
+      ],
+      "params": [
+        {
+          "name": "group_id",
+          "required": true
+        },
+        {
+          "name": "folder_id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "get_friend_requests",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getFriendRequests"
+      ],
+      "params": [
+        {
+          "name": "is_filtered",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "default": 20
+        }
+      ]
+    },
+    {
+      "action": "get_group_requests",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getGroupNotifications"
+      ],
+      "params": [
+        {
+          "name": "start_sequence",
+          "required": false
+        },
+        {
+          "name": "is_filtered",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "count",
+          "required": false,
+          "default": 20
+        }
+      ]
+    },
+    {
+      "action": "set_friend_add_request",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "getFriendRequests",
+        "setFriendRequest"
+      ],
+      "params": [
+        {
+          "name": "flag",
+          "required": true
+        },
+        {
+          "name": "approve",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "remark",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "action": "set_group_add_request",
+      "standard_v11_name": true,
+      "mutates": true,
+      "core_methods": [
+        "setGroupRequest",
+        "setGroupInvitation"
+      ],
+      "params": [
+        {
+          "name": "flag",
+          "required": true
+        },
+        {
+          "name": "sub_type",
+          "required": true
+        },
+        {
+          "name": "approve",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "action": "get_image",
+      "standard_v11_name": true,
+      "mutates": false,
+      "core_methods": [
+        "getDownloadUrl"
+      ],
+      "params": [
+        {
+          "name": "file",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "get_media_url",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getDownloadUrl"
+      ],
+      "params": [
+        {
+          "name": "file",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "get_qzone_msg_list",
+      "standard_v11_name": false,
+      "mutates": false,
+      "core_methods": [
+        "getPSKey",
+        "getSKey"
+      ],
+      "params": [
+        {
+          "name": "target_uin",
+          "required": false
+        },
+        {
+          "name": "pos",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "num",
+          "required": false,
+          "default": 20
+        }
+      ]
+    },
+    {
+      "action": "send_qzone_msg",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "getPSKey",
+        "getSKey"
+      ],
+      "params": [
+        {
+          "name": "content",
+          "required": true
+        },
+        {
+          "name": "ugc_right",
+          "required": false,
+          "default": 64
+        }
+      ]
+    },
+    {
+      "action": "delete_qzone_msg",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "getPSKey",
+        "getSKey"
+      ],
+      "params": [
+        {
+          "name": "tid",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "comment_qzone",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "getPSKey",
+        "getSKey"
+      ],
+      "params": [
+        {
+          "name": "tid",
+          "required": true
+        },
+        {
+          "name": "target_uin",
+          "required": false
+        },
+        {
+          "name": "content",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "like_qzone",
+      "standard_v11_name": false,
+      "mutates": true,
+      "core_methods": [
+        "getPSKey",
+        "getSKey"
+      ],
+      "params": [
+        {
+          "name": "tid",
+          "required": true
+        },
+        {
+          "name": "target_uin",
+          "required": false
+        },
+        {
+          "name": "abstime",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

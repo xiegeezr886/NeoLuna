@@ -5,6 +5,7 @@ import { Store } from './store.js';
 import { Gateway } from './gateway.js';
 import { MockBackend } from './backends/mock.js';
 import { AcidifyBackend } from './backends/acidify.js';
+import { UpstreamBackend } from './backends/upstream.js';
 import { InstanceLock } from './instance-lock.js';
 import { preflight } from './preflight.js';
 
@@ -22,7 +23,8 @@ try {
   else {
     lock = new InstanceLock(c.dataDir);
     store = new Store(join(c.dataDir, 'messages.sqlite'), `${c.backend}:${c.account}`);
-    const backend = c.backend === 'mock' ? new MockBackend(c.account, store) : new AcidifyBackend(c);
+    const backend = c.backend === 'mock' ? new MockBackend(c.account, store)
+      : c.backend === 'upstream' ? new UpstreamBackend(c) : new AcidifyBackend(c);
     gateway = new Gateway(c, backend, store);
     gateway.on('connected', () => console.log('OneBot reverse WebSocket connected.'));
     gateway.on('transport', state => console.log(`OneBot transport: ${state}; will retry.`));
@@ -34,7 +36,9 @@ try {
     const onSignal = () => { void close().catch(() => { console.error('Shutdown failed'); process.exitCode = 1; }); };
     process.once('SIGINT', onSignal); process.once('SIGTERM', onSignal);
     await gateway.start();
-    if (!closing) console.log(c.backend === 'mock' ? 'OFFLINE SIMULATION — no QQ connection. Run pnpm demo for a complete local exchange.' : 'EXPERIMENTAL QQ adapter started; live compatibility is unverified.');
+    if (!closing) console.log(c.backend === 'mock' ? 'OFFLINE SIMULATION — no QQ connection. Run pnpm demo for a complete local exchange.'
+      : c.backend === 'upstream' ? 'UPSTREAM ONEBOT PROXY — this process owns no QQ session; the upstream does.'
+        : 'EXPERIMENTAL QQ adapter started; live compatibility is unverified.');
   }
 } catch (error) {
   console.error(`${error.code ?? 'STARTUP_FAILED'}: ${error.message}`);

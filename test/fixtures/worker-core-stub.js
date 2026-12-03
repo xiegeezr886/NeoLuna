@@ -1,10 +1,15 @@
 // Loaded only through test fork options, never through production configuration.
 // Replaces the Bot factory in a dedicated subprocess so lifecycle tests cannot log in.
+import { writeFileSync } from 'node:fs';
 import * as core from '@acidify/core';
 
 core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
   const handlers = {};
   const mode = process.env.NEOLUNA_TEST_WORKER_MODE;
+  // Records the text of anything the worker sends, so tests can assert on the
+  // reply without a live account.
+  const sendLog = process.env.NEOLUNA_TEST_SEND_LOG;
+  const recordSend = text => { if (sendLog) writeFileSync(sendLog, String(text)); };
   let groupName = 'before', approvals = 0, sendActive = false;
   const bot = {
     isLoggedIn: false,
@@ -19,6 +24,19 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
     onGroupMute(fn) { handlers.mute = fn; },
     async setGroupName(_group, name) { groupName = name; },
     async getGroup(group) { return { uin: group, name: groupName, memberCount: 2, capacity: 200 }; },
+    // Deterministic hook for the built-in command test: the parent only calls
+    // loginInfo() once it has seen the worker go online, so the injected message
+    // is guaranteed to arrive on the live path instead of racing the login.
+    async fetchUserInfoByUin(uin) {
+      if (mode === 'status-command' && this.isLoggedIn) {
+        const command = Object.create(core.BotIncomingSegment.Text.prototype);
+        Object.defineProperty(command, 'text', { value: '#nl' });
+        handlers.message({ message: { scene: { name: 'FRIEND' }, peerUin: 10002n, senderUin: 10002n,
+          sequence: 5n, timestamp: 100n, clientSequence: 6n, random: 7, messageUid: 8n,
+          segments: { asJsReadonlyArrayView: () => [command] } } });
+      }
+      return { nickname: 'stub', uin };
+    },
     async setFriendRequest() { approvals++; },
     async getFriendRequests() { return [{ initiatorUin: 10002n, initiatorUid: 'u-test', targetUserUin: 10001n, time: 10n, state: { name: 'PENDING' }, comment: 'hello', isFiltered: false }]; },
     async setGroupRequest() { approvals++; },
@@ -36,7 +54,7 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
       return mode === 'features' ? [{ uin: 10002n, nickname: 'fixture', remark: String(approvals) }] : [];
     },
     async sendFriendMessage(_peer, build) {
-      build({ text() {}, mention() {}, face() {} });
+      build({ text: t => recordSend(t), mention() {}, face() {} });
       if (mode === 'renewal-during-send') {
         sendActive = true;
         await new Promise(resolve => setTimeout(resolve, 3000));
@@ -56,6 +74,11 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
       if (mode === 'renewal-slow') await new Promise(resolve => setTimeout(resolve, 300));
       session.credentialsUpdatedAtEpochSeconds = BigInt(Math.floor(Date.now() / 1000));
       handlers.session({ sessionStore: session });
+    },
+    async offline() {
+      this.isLoggedIn = false;
+      // Records that the worker closed the session instead of dropping the socket.
+      if (process.env.NEOLUNA_TEST_OFFLINE_MARKER) writeFileSync(process.env.NEOLUNA_TEST_OFFLINE_MARKER, 'graceful');
     },
     async login() {
       handlers.qr({ png: new Int8Array([1, 2, 3]) });

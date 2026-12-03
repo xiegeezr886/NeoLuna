@@ -1,0 +1,1205 @@
+﻿TAP version 13
+# Subtest: account lock excludes different data profiles and is released on close
+ok 1 - account lock excludes different data profiles and is released on close
+  ---
+  duration_ms: 55.2402
+  type: 'test'
+  ...
+# Subtest: login budget survives restart; rejected attempts do not extend the deadline
+ok 2 - login budget survives restart; rejected attempts do not extend the deadline
+  ---
+  duration_ms: 24.1105
+  type: 'test'
+  ...
+# Subtest: same account cannot silently switch directories or protocol identity
+ok 3 - same account cannot silently switch directories or protocol identity
+  ---
+  duration_ms: 18.5934
+  type: 'test'
+  ...
+# Subtest: offline cooldown persists across restarts and policy reductions
+ok 4 - offline cooldown persists across restarts and policy reductions
+  ---
+  duration_ms: 24.0096
+  type: 'test'
+  ...
+# Subtest: read frequency, mutation intervals and rolling budgets are enforced separately
+ok 5 - read frequency, mutation intervals and rolling budgets are enforced separately
+  ---
+  duration_ms: 16.5578
+  type: 'test'
+  ...
+# Subtest: duplicate sends and unknown-outcome cooldown survive a process restart
+ok 6 - duplicate sends and unknown-outcome cooldown survive a process restart
+  ---
+  duration_ms: 22.9918
+  type: 'test'
+  ...
+# Subtest: policy validation rejects typos, zero budgets and excessive values
+ok 7 - policy validation rejects typos, zero budgets and excessive values
+  ---
+  duration_ms: 0.7586
+  type: 'test'
+  ...
+# Subtest: send/read/reply/recall use persistent conversation-bound IDs
+ok 8 - send/read/reply/recall use persistent conversation-bound IDs
+  ---
+  duration_ms: 3.9041
+  type: 'test'
+  ...
+# Subtest: offline, unsupported content and suffix variants never send
+ok 9 - offline, unsupported content and suffix variants never send
+  ---
+  duration_ms: 0.7459
+  type: 'test'
+  ...
+# Subtest: send failure does not fabricate success and is journaled as outcome unknown
+ok 10 - send failure does not fabricate success and is journaled as outcome unknown
+  ---
+  duration_ms: 0.6405
+  type: 'test'
+  ...
+# Subtest: get_msg rejects unrepresentable real_id instead of truncating it
+ok 11 - get_msg rejects unrepresentable real_id instead of truncating it
+  ---
+  duration_ms: 0.4445
+  type: 'test'
+  ...
+# Subtest: a matching OneBot self_id is accepted on any action and removed before validation; another account is refused
+ok 12 - a matching OneBot self_id is accepted on any action and removed before validation; another account is refused
+  ---
+  duration_ms: 0.7498
+  type: 'test'
+  ...
+# Subtest: mapping failure after backend acceptance is reported as unknown, never safely retryable
+ok 13 - mapping failure after backend acceptance is reported as unknown, never safely retryable
+  ---
+  duration_ms: 0.8462
+  type: 'test'
+  ...
+# Subtest: pinned package exports required public APIs and can snapshot its own empty session offline
+ok 14 - pinned package exports required public APIs and can snapshot its own empty session offline
+  ---
+  duration_ms: 6.634
+  type: 'test'
+  ...
+# Subtest: actual Acidify Bot can be constructed and subscribed under a cancelled scope
+ok 15 - actual Acidify Bot can be constructed and subscribed under a cancelled scope
+  ---
+  duration_ms: 11.5435
+  type: 'test'
+  ...
+# Subtest: adapter maps outgoing builders and keeps 64-bit values as decimal strings
+ok 16 - adapter maps outgoing builders and keeps 64-bit values as decimal strings
+  ---
+  duration_ms: 0.9893
+  type: 'test'
+  ...
+# Subtest: incoming conversion refuses partial text when an unsupported segment is present
+ok 17 - incoming conversion refuses partial text when an unsupported segment is present
+  ---
+  duration_ms: 0.2021
+  type: 'test'
+  ...
+# Subtest: adapter rejects invalid destinations and content before invoking the core
+ok 18 - adapter rejects invalid destinations and content before invoking the core
+  ---
+  duration_ms: 0.3574
+  type: 'test'
+  ...
+# Subtest: core exceptions and invalid send receipts are unknown even when they are ApiErrors
+ok 19 - core exceptions and invalid send receipts are unknown even when they are ApiErrors
+  ---
+  duration_ms: 0.7933
+  type: 'test'
+  ...
+# Subtest: configuration prevents implicit live networking, credential URLs and protocol mismatches
+ok 20 - configuration prevents implicit live networking, credential URLs and protocol mismatches
+  ---
+  duration_ms: 4.8945
+  type: 'test'
+  ...
+# Subtest: backend startup, RPC correlation, and repeated stop clean up pending work
+ok 21 - backend startup, RPC correlation, and repeated stop clean up pending work
+  ---
+  duration_ms: 2.5015
+  type: 'test'
+  ...
+# Subtest: startup timeout kills the owned worker and exposes its reason
+ok 22 - startup timeout kills the owned worker and exposes its reason
+  ---
+  duration_ms: 62.9353
+  type: 'test'
+  ...
+# Subtest: worker send-throw yields unknown outcome and prevents further sends
+ok 23 - worker send-throw yields unknown outcome and prevents further sends
+  ---
+  duration_ms: 0.6175
+  type: 'test'
+  ...
+# Subtest: worker send-error yields unknown outcome and prevents further sends
+ok 24 - worker send-error yields unknown outcome and prevents further sends
+  ---
+  duration_ms: 0.6202
+  type: 'test'
+  ...
+# Subtest: worker no-result yields unknown outcome and prevents further sends
+ok 25 - worker no-result yields unknown outcome and prevents further sends
+  ---
+  duration_ms: 59.2723
+  type: 'test'
+  ...
+# Subtest: signer process failure survives fragmented stderr and marks in-flight calls unknown
+ok 26 - signer process failure survives fragmented stderr and marks in-flight calls unknown
+  ---
+  duration_ms: 0.5914
+  type: 'test'
+  ...
+# Subtest: IPC disconnect rejects pending calls and cannot leave account online
+ok 27 - IPC disconnect rejects pending calls and cannot leave account online
+  ---
+  duration_ms: 0.3167
+  type: 'test'
+  ...
+# Subtest: offline latches termination and ignores late online, message and result IPC
+ok 28 - offline latches termination and ignores late online, message and result IPC
+  ---
+  duration_ms: 0.4405
+  type: 'test'
+  ...
+# Subtest: disconnect latches termination and ignores late online, message and result IPC
+ok 29 - disconnect latches termination and ignores late online, message and result IPC
+  ---
+  duration_ms: 0.3516
+  type: 'test'
+  ...
+# Subtest: fatal latches termination and ignores late online, message and result IPC
+ok 30 - fatal latches termination and ignores late online, message and result IPC
+  ---
+  duration_ms: 0.4019
+  type: 'test'
+  ...
+# Subtest: timeout latches termination and ignores late online, message and result IPC
+ok 31 - timeout latches termination and ignores late online, message and result IPC
+  ---
+  duration_ms: 59.8822
+  type: 'test'
+  ...
+# Subtest: an acknowledged RPC remains successful when account-offline IPC follows it
+ok 32 - an acknowledged RPC remains successful when account-offline IPC follows it
+  ---
+  duration_ms: 0.6025
+  type: 'test'
+  ...
+# Subtest: a late IPC callback cannot invalidate an already acknowledged RPC
+ok 33 - a late IPC callback cannot invalidate an already acknowledged RPC
+  ---
+  duration_ms: 0.3527
+  type: 'test'
+  ...
+# Subtest: stopping before worker readiness settles startup and cannot be undone by late IPC
+ok 34 - stopping before worker readiness settles startup and cannot be undone by late IPC
+  ---
+  duration_ms: 0.3501
+  type: 'test'
+  ...
+# Subtest: startup timeout remains terminal despite late ready and online IPC
+ok 35 - startup timeout remains terminal despite late ready and online IPC
+  ---
+  duration_ms: 59.3986
+  type: 'test'
+  ...
+# Subtest: status describes login evidence without claiming to observe core TCP connectivity
+ok 36 - status describes login evidence without claiming to observe core TCP connectivity
+  ---
+  duration_ms: 0.3899
+  type: 'test'
+  ...
+# Subtest: specific signer failure survives exit code 70 and late successful-sign IPC
+ok 37 - specific signer failure survives exit code 70 and late successful-sign IPC
+  ---
+  duration_ms: 0.497
+  type: 'test'
+  ...
+# Subtest: actual worker initialization failure is diagnosed and its protocol lock is released
+ok 38 - actual worker initialization failure is diagnosed and its protocol lock is released
+  ---
+  duration_ms: 289.3542
+  type: 'test'
+  ...
+# Subtest: CLI rejects a second instance before it connects; a replacement starts after a crash
+ok 39 - CLI rejects a second instance before it connects; a replacement starts after a crash
+  ---
+  duration_ms: 583.2427
+  type: 'test'
+  ...
+# Subtest: console accounts, hourly counts, pending state and event metadata stay isolated
+ok 40 - console accounts, hourly counts, pending state and event metadata stay isolated
+  ---
+  duration_ms: 30.2876
+  type: 'test'
+  ...
+# Subtest: old or unrelated log writes never turn an old heartbeat into an online state
+ok 41 - old or unrelated log writes never turn an old heartbeat into an online state
+  ---
+  duration_ms: 5.376
+  type: 'test'
+  ...
+# Subtest: console serves only bundled pages and same-origin local read APIs
+ok 42 - console serves only bundled pages and same-origin local read APIs
+  ---
+  duration_ms: 62.6846
+  type: 'test'
+  ...
+# Subtest: console self-test measures local port availability independently of account status
+ok 43 - console self-test measures local port availability independently of account status
+  ---
+  duration_ms: 15.7728
+  type: 'test'
+  ...
+# Subtest: local console build replaces the page without exposing its source or adding API permissions
+ok 44 - local console build replaces the page without exposing its source or adding API permissions
+  ---
+  duration_ms: 23.8936
+  type: 'test'
+  ...
+# Subtest: transport diagnostics retain only fixed categories and bounded numeric fields
+ok 45 - transport diagnostics retain only fixed categories and bounded numeric fields
+  ---
+  duration_ms: 1.6087
+  type: 'test'
+  ...
+# Subtest: real reverse WS: headers, full path, lifecycle, echo, events, heartbeat and reconnect
+ok 46 - real reverse WS: headers, full path, lifecycle, echo, events, heartbeat and reconnect
+  ---
+  duration_ms: 216.085
+  type: 'test'
+  ...
+# Subtest: rejected authentication cannot dispatch actions or become account online
+ok 47 - rejected authentication cannot dispatch actions or become account online
+  ---
+  duration_ms: 15.1782
+  type: 'test'
+  ...
+# Subtest: status remains responsive during a send; disconnected queued actions never execute on the replacement socket
+ok 48 - status remains responsive during a send; disconnected queued actions never execute on the replacement socket
+  ---
+  duration_ms: 138.4764
+  type: 'test'
+  ...
+# Subtest: outbox restarts draining when a new connection arrives before the old send rejects
+ok 49 - outbox restarts draining when a new connection arrives before the old send rejects
+  ---
+  duration_ms: 92.4656
+  type: 'test'
+  ...
+# Subtest: outbox storage failure is visible and retries pending events without needing a reconnect
+ok 50 - outbox storage failure is visible and retries pending events without needing a reconnect
+  ---
+  duration_ms: 1034.2539
+  type: 'test'
+  ...
+# Subtest: a store outage backs off during incoming traffic, then drains every pending message in order
+ok 51 - a store outage backs off during incoming traffic, then drains every pending message in order
+  ---
+  duration_ms: 1031.1715
+  type: 'test'
+  ...
+# Subtest: same-directory instance locking is exclusive and close is idempotent
+ok 52 - same-directory instance locking is exclusive and close is idempotent
+  ---
+  duration_ms: 65.7187
+  type: 'test'
+  ...
+# Subtest: OS releases the lock after an owning subprocess is killed, without deleting lock files
+ok 53 - OS releases the lock after an owning subprocess is killed, without deleting lock files
+  ---
+  duration_ms: 174.0591
+  type: 'test'
+  ...
+# Subtest: live observer only queries version, status and own identity; received text stays out of its log
+ok 54 - live observer only queries version, status and own identity; received text stays out of its log
+  ---
+  duration_ms: 69.1308
+  type: 'test'
+  ...
+# Subtest: observer waits for online heartbeat before querying login info and does not repeat it on every heartbeat
+ok 55 - observer waits for online heartbeat before querying login info and does not repeat it on every heartbeat
+  ---
+  duration_ms: 44.1642
+  type: 'test'
+  ...
+# Subtest: observer rejects wrong identity in action response and refuses simulated status
+ok 56 - observer rejects wrong identity in action response and refuses simulated status
+  ---
+  duration_ms: 31.4192
+  type: 'test'
+  ...
+# Subtest: observer checks token, account, role and full path before accepting a socket
+ok 57 - observer checks token, account, role and full path before accepting a socket
+  ---
+  duration_ms: 7.676
+  type: 'test'
+  ...
+# Subtest: observer reports missing response and terminal account failure
+ok 58 - observer reports missing response and terminal account failure
+  ---
+  duration_ms: 144.8035
+  type: 'test'
+  ...
+# Subtest: incomplete live draft reports all prerequisites even with --live and creates no runtime directory
+ok 59 - incomplete live draft reports all prerequisites even with --live and creates no runtime directory
+  ---
+  duration_ms: 169.0926
+  type: 'test'
+  ...
+# Subtest: complete configuration defaults to offline preflight with ephemeral token and no runtime files
+ok 60 - complete configuration defaults to offline preflight with ephemeral token and no runtime files
+  ---
+  duration_ms: 398.7312
+  type: 'test'
+  ...
+# Subtest: live test refuses scripts, signer token collisions and non-loopback observer URLs
+ok 61 - live test refuses scripts, signer token collisions and non-loopback observer URLs
+  ---
+  duration_ms: 4.5202
+  type: 'test'
+  ...
+# Subtest: plan steps run after verification; results carry counts and types, and only kept fields carry values
+ok 62 - plan steps run after verification; results carry counts and types, and only kept fields carry values
+  ---
+  duration_ms: 27.2246
+  type: 'test'
+  ...
+# Subtest: designated targets unlock mutating steps; messages sent by the plan can be recalled; impactful actions need confirmation
+ok 63 - designated targets unlock mutating steps; messages sent by the plan can be recalled; impactful actions need confirmation
+  ---
+  duration_ms: 15.0043
+  type: 'test'
+  ...
+# Subtest: a step that gets no answer is reported with an unknown outcome and the plan continues
+ok 64 - a step that gets no answer is reported with an unknown outcome and the plan continues
+  ---
+  duration_ms: 123.7953
+  type: 'test'
+  ...
+# Subtest: inbox plans wait for verification, run once and are filed under done or invalid
+ok 65 - inbox plans wait for verification, run once and are filed under done or invalid
+  ---
+  duration_ms: 79.2058
+  type: 'test'
+  ...
+# Subtest: a transport reconnect opens a new observation and never replays the startup send
+ok 66 - a transport reconnect opens a new observation and never replays the startup send
+  ---
+  duration_ms: 89.3293
+  type: 'test'
+  ...
+# Subtest: a missing heartbeat ends the window at the last online sample, not at timeout
+ok 67 - a missing heartbeat ends the window at the last online sample, not at timeout
+  ---
+  duration_ms: 216.6105
+  type: 'test'
+  ...
+# Subtest: offline before the identity reply cannot authorize a plan
+ok 68 - offline before the identity reply cannot authorize a plan
+  ---
+  duration_ms: 30.8474
+  type: 'test'
+  ...
+# Subtest: a timed out inbox send stays interrupted and no following send runs
+ok 69 - a timed out inbox send stays interrupted and no following send runs
+  ---
+  duration_ms: 158.0146
+  type: 'test'
+  ...
+# Subtest: live test validates a plan offline and reports designated target counts without echoing them
+ok 70 - live test validates a plan offline and reports designated target counts without echoing them
+  ---
+  duration_ms: 589.3666
+  type: 'test'
+  ...
+# Subtest: offline reasons map to categories; the server text is returned separately for the account data directory only
+ok 71 - offline reasons map to categories; the server text is returned separately for the account data directory only
+  ---
+  duration_ms: 1.5382
+  type: 'test'
+  ...
+# Subtest: login failures classify exact pinned QR errors without forwarding arbitrary text
+ok 72 - login failures classify exact pinned QR errors without forwarding arbitrary text
+  ---
+  duration_ms: 0.2351
+  type: 'test'
+  ...
+# Subtest: network verification error preserves only its category and bounded numeric code
+ok 73 - network verification error preserves only its category and bounded numeric code
+  ---
+  duration_ms: 0.1882
+  type: 'test'
+  ...
+# Subtest: renewal classifies a device challenge without exposing challenge material
+ok 74 - renewal classifies a device challenge without exposing challenge material
+  ---
+  duration_ms: 0.1261
+  type: 'test'
+  ...
+# Subtest: service and web diagnostics read declared numeric fields and omit invalid values
+ok 75 - service and web diagnostics read declared numeric fields and omit invalid values
+  ---
+  duration_ms: 0.1584
+  type: 'test'
+  ...
+# Subtest: uploads resolve inside the dedicated root and bound input size before reading
+ok 76 - uploads resolve inside the dedicated root and bound input size before reading
+  ---
+  duration_ms: 21.4104
+  type: 'test'
+  ...
+# Subtest: image, SILK, MP4, reply and JSON builders are prepared before the first send
+ok 77 - image, SILK, MP4, reply and JSON builders are prepared before the first send
+  ---
+  duration_ms: 9.5447
+  type: 'test'
+  ...
+# Subtest: recall maps private and group sequences and preserves unknown effects
+ok 78 - recall maps private and group sequences and preserves unknown effects
+  ---
+  duration_ms: 0.2978
+  type: 'test'
+  ...
+# Subtest: image downloads use bounded official HTTPS links and return a real local file
+ok 79 - image downloads use bounded official HTTPS links and return a real local file
+  ---
+  duration_ms: 25.5832
+  type: 'test'
+  ...
+# Subtest: incoming media preserve opaque download handles and replies retain unmapped protocol identity
+ok 80 - incoming media preserve opaque download handles and replies retain unmapped protocol identity
+  ---
+  duration_ms: 0.5553
+  type: 'test'
+  ...
+# Subtest: CQ escapes are decoded once and round trip without turning text into segments
+ok 81 - CQ escapes are decoded once and round trip without turning text into segments
+  ---
+  duration_ms: 1.0189
+  type: 'test'
+  ...
+# Subtest: strings, single objects, arrays, and auto_escape have distinct correct behavior
+ok 82 - strings, single objects, arrays, and auto_escape have distinct correct behavior
+  ---
+  duration_ms: 0.1399
+  type: 'test'
+  ...
+# Subtest: malformed, lossy, unknown and empty messages fail instead of partial sending
+ok 83 - malformed, lossy, unknown and empty messages fail instead of partial sending
+  ---
+  duration_ms: 1.017
+  type: 'test'
+  ...
+# Subtest: group administration maps OneBot fields to typed public core arguments without implicit retries
+ok 84 - group administration maps OneBot fields to typed public core arguments without implicit retries
+  ---
+  duration_ms: 3.1256
+  type: 'test'
+  ...
+# Subtest: unknown, lossy and unsupported parameters are rejected before any core invocation
+ok 85 - unknown, lossy and unsupported parameters are rejected before any core invocation
+  ---
+  duration_ms: 0.262
+  type: 'test'
+  ...
+# Subtest: announcements and file mutations preserve returned identifiers and reject unusable receipts
+ok 86 - announcements and file mutations preserve returned identifiers and reject unusable receipts
+  ---
+  duration_ms: 0.5486
+  type: 'test'
+  ...
+# Subtest: file list, notices and essence reads serialize Kotlin collections and preserve 64-bit file sizes
+ok 87 - file list, notices and essence reads serialize Kotlin collections and preserve 64-bit file sizes
+  ---
+  duration_ms: 0.7644
+  type: 'test'
+  ...
+# Subtest: file management mutations preserve folder context and reject duplicate or extra fields
+ok 88 - file management mutations preserve folder context and reject duplicate or extra fields
+  ---
+  duration_ms: 0.4897
+  type: 'test'
+  ...
+# Subtest: request flags survive restarts, isolate accounts and never replay uncertain approvals
+ok 89 - request flags survive restarts, isolate accounts and never replay uncertain approvals
+  ---
+  duration_ms: 33.7068
+  type: 'test'
+  ...
+# Subtest: friend, invited-member and self-invitation approvals use distinct core operations
+ok 90 - friend, invited-member and self-invitation approvals use distinct core operations
+  ---
+  duration_ms: 1.2832
+  type: 'test'
+  ...
+# Subtest: an old friend flag cannot approve a newer request and interrupted approvals stay blocked
+ok 91 - an old friend flag cannot approve a newer request and interrupted approvals stay blocked
+  ---
+  duration_ms: 22.843
+  type: 'test'
+  ...
+# Subtest: filtered friend rejection is rejected before the core silent no-op path
+ok 92 - filtered friend rejection is rejected before the core silent no-op path
+  ---
+  duration_ms: 0.216
+  type: 'test'
+  ...
+# Subtest: essence and emoji operations use stored protocol sequences and reject private messages
+ok 93 - essence and emoji operations use stored protocol sequences and reject private messages
+  ---
+  duration_ms: 1.201
+  type: 'test'
+  ...
+# Subtest: notice converters distinguish friend poke direction and preserve raw sequences
+ok 94 - notice converters distinguish friend poke direction and preserve raw sequences
+  ---
+  duration_ms: 0.2724
+  type: 'test'
+  ...
+# Subtest: live configuration preflight constructs actual core offline without creating runtime files or leaking tokens
+ok 95 - live configuration preflight constructs actual core offline without creating runtime files or leaking tokens
+  ---
+  duration_ms: 109.4677
+  type: 'test'
+  ...
+# Subtest: configuration blocks every pinned required-signature command and rejects duplicate or malformed exemptions
+ok 96 - configuration blocks every pinned required-signature command and rejects duplicate or malformed exemptions
+  ---
+  duration_ms: 7.3022
+  type: 'test'
+  ...
+# Subtest: signing policy follows AppInfo platform and cannot be selected with a signer override
+ok 97 - signing policy follows AppInfo platform and cannot be selected with a signer override
+  ---
+  duration_ms: 5.2302
+  type: 'test'
+  ...
+# Subtest: CLI --check accepts live configuration without --live and exits without starting the worker
+ok 98 - CLI --check accepts live configuration without --live and exits without starting the worker
+  ---
+  duration_ms: 408.3023
+  type: 'test'
+  ...
+# Subtest: preflight rejects incomplete AppInfo before any protocol worker can start
+ok 99 - preflight rejects incomplete AppInfo before any protocol worker can start
+  ---
+  duration_ms: 86.1505
+  type: 'test'
+  ...
+# Subtest: configuration rejects typos, excessive waits and control characters with redacted errors
+ok 100 - configuration rejects typos, excessive waits and control characters with redacted errors
+  ---
+  duration_ms: 5.9421
+  type: 'test'
+  ...
+# Subtest: v2 QUA must match the same AppInfo identity used by the protocol client
+ok 101 - v2 QUA must match the same AppInfo identity used by the protocol client
+  ---
+  duration_ms: 4.8159
+  type: 'test'
+  ...
+# Subtest: offline actual-core construction schedules no network work, even after event-loop turns
+ok 102 - offline actual-core construction schedules no network work, even after event-loop turns
+  ---
+  duration_ms: 139.7041
+  type: 'test'
+  ...
+# Subtest: Qzone only accepts data JSON or anchored JSONP with explicit success
+ok 103 - Qzone only accepts data JSON or anchored JSONP with explicit success
+  ---
+  duration_ms: 1.0728
+  type: 'test'
+  ...
+# Subtest: Qzone read uses independently supplied keys, fixed HTTPS origin and validated list shape
+ok 104 - Qzone read uses independently supplied keys, fixed HTTPS origin and validated list shape
+  ---
+  duration_ms: 18.9715
+  type: 'test'
+  ...
+# Subtest: Qzone read failures name a stage and bounded numbers only
+ok 105 - Qzone read failures name a stage and bounded numbers only
+  ---
+  duration_ms: 1.3045
+  type: 'test'
+  ...
+# Subtest: Qzone read retries the -10000 legacy route once through user.qzone.qq.com and reports both routes when that fails too
+ok 106 - Qzone read retries the -10000 legacy route once through user.qzone.qq.com and reports both routes when that fails too
+  ---
+  duration_ms: 2.2033
+  type: 'test'
+  ...
+# Subtest: Qzone publish requires a real receipt and preserves explicitly selected privacy
+ok 107 - Qzone publish requires a real receipt and preserves explicitly selected privacy
+  ---
+  duration_ms: 0.9105
+  type: 'test'
+  ...
+# Subtest: Qzone delete, comment and like preserve ownership and never return an empty comment receipt
+ok 108 - Qzone delete, comment and like preserve ownership and never return an empty comment receipt
+  ---
+  duration_ms: 0.487
+  type: 'test'
+  ...
+# Subtest: Qzone transport size limits, deadlines and key failures have bounded redacted results
+ok 109 - Qzone transport size limits, deadlines and key failures have bounded redacted results
+  ---
+  duration_ms: 28.3661
+  type: 'test'
+  ...
+# Subtest: risk policy validates options and keeps all local thresholds explicit
+ok 110 - risk policy validates options and keeps all local thresholds explicit
+  ---
+  duration_ms: 1.4294
+  type: 'test'
+  ...
+# Subtest: every worker method maps to one risk class
+ok 111 - every worker method maps to one risk class
+  ---
+  duration_ms: 0.1613
+  type: 'test'
+  ...
+# Subtest: disabled policy leaves requests untouched
+ok 112 - disabled policy leaves requests untouched
+  ---
+  duration_ms: 2.0287
+  type: 'test'
+  ...
+# Subtest: warm-up blocks mutations but never reads
+ok 113 - warm-up blocks mutations but never reads
+  ---
+  duration_ms: 0.4652
+  type: 'test'
+  ...
+# Subtest: sensitive surfaces are denied until explicitly allowed
+ok 114 - sensitive surfaces are denied until explicitly allowed
+  ---
+  duration_ms: 0.1631
+  type: 'test'
+  ...
+# Subtest: active hours gate mutations, support overnight windows and let reads through
+ok 115 - active hours gate mutations, support overnight windows and let reads through
+  ---
+  duration_ms: 0.196
+  type: 'test'
+  ...
+# Subtest: hourly and per-conversation send budgets are enforced without consuming rejected attempts
+ok 116 - hourly and per-conversation send budgets are enforced without consuming rejected attempts
+  ---
+  duration_ms: 0.1863
+  type: 'test'
+  ...
+# Subtest: session length cap marks the cycle and blocks mutations only
+ok 117 - session length cap marks the cycle and blocks mutations only
+  ---
+  duration_ms: 0.1492
+  type: 'test'
+  ...
+# Subtest: jitter is bounded by the configured maximum
+ok 118 - jitter is bounded by the configured maximum
+  ---
+  duration_ms: 0.167
+  type: 'test'
+  ...
+# Subtest: a new session resets per-run counters but keeps the configured policy
+ok 119 - a new session resets per-run counters but keeps the configured policy
+  ---
+  duration_ms: 0.2032
+  type: 'test'
+  ...
+# Subtest: explicit local scripts register custom actions and call validated built-ins with nested journals
+ok 120 - explicit local scripts register custom actions and call validated built-ins with nested journals
+  ---
+  duration_ms: 41.7636
+  type: 'test'
+  ...
+# Subtest: scripts cannot shadow built-ins or register duplicate names
+ok 121 - scripts cannot shadow built-ins or register duplicate names
+  ---
+  duration_ms: 94.5344
+  type: 'test'
+  ...
+# Subtest: CPU-bound scripts time out in the owned worker and cannot hang OneBot
+ok 122 - CPU-bound scripts time out in the owned worker and cannot hang OneBot
+  ---
+  duration_ms: 1043.7939
+  type: 'test'
+  ...
+# Subtest: recursive custom calls are denied and script errors do not leak raw details
+ok 123 - recursive custom calls are denied and script errors do not leak raw details
+  ---
+  duration_ms: 29.7024
+  type: 'test'
+  ...
+# Subtest: a script returning before its side effect completes cannot report success
+ok 124 - a script returning before its side effect completes cannot report success
+  ---
+  duration_ms: 31.5942
+  type: 'test'
+  ...
+# Subtest: configuration preflight checks script paths without importing or executing them
+ok 125 - configuration preflight checks script paths without importing or executing them
+  ---
+  duration_ms: 3.8504
+  type: 'test'
+  ...
+# Subtest: credentials renew repeatedly across the reported 2.5h and 6h boundaries
+ok 126 - credentials renew repeatedly across the reported 2.5h and 6h boundaries
+  ---
+  duration_ms: 3.0278
+  type: 'test'
+  ...
+# Subtest: restart uses ticket age rather than granting another full process interval
+ok 127 - restart uses ticket age rather than granting another full process interval
+  ---
+  duration_ms: 1.2932
+  type: 'test'
+  ...
+# Subtest: legacy credentials without an issue timestamp renew once immediately
+ok 128 - legacy credentials without an issue timestamp renew once immediately
+  ---
+  duration_ms: 0.2098
+  type: 'test'
+  ...
+# Subtest: renewal drains active work before replacing tickets and blocks overlapping runs
+ok 129 - renewal drains active work before replacing tickets and blocks overlapping runs
+  ---
+  duration_ms: 0.2616
+  type: 'test'
+  ...
+# Subtest: failed or verification-required renewal stops without another attempt
+ok 130 - failed or verification-required renewal stops without another attempt
+  ---
+  duration_ms: 0.5679
+  type: 'test'
+  ...
+# Subtest: drain timeout terminates maintenance instead of hanging
+ok 131 - drain timeout terminates maintenance instead of hanging
+  ---
+  duration_ms: 0.2514
+  type: 'test'
+  ...
+# Subtest: renew timeout terminates maintenance instead of hanging
+ok 132 - renew timeout terminates maintenance instead of hanging
+  ---
+  duration_ms: 0.2141
+  type: 'test'
+  ...
+# Subtest: success without newly issued credentials cannot cause an immediate renewal loop
+ok 133 - success without newly issued credentials cannot cause an immediate renewal loop
+  ---
+  duration_ms: 0.1881
+  type: 'test'
+  ...
+# Subtest: stop while draining never enters the renewal call
+ok 134 - stop while draining never enters the renewal call
+  ---
+  duration_ms: 0.3344
+  type: 'test'
+  ...
+# Subtest: invalid policies fail offline
+ok 135 - invalid policies fail offline
+  ---
+  duration_ms: 0.2486
+  type: 'test'
+  ...
+# Subtest: default-disabled renewal performs no authentication even after six hours
+ok 136 - default-disabled renewal performs no authentication even after six hours
+  ---
+  duration_ms: 0.1233
+  type: 'test'
+  ...
+# Subtest: standalone probe defaults offline and requires an explicit fixture for HTTP
+ok 137 - standalone probe defaults offline and requires an explicit fixture for HTTP
+  ---
+  duration_ms: 742.1549
+  type: 'test'
+  ...
+# Subtest: standalone legacy probe checks the real loopback HTTP contract without login or leaking material
+ok 138 - standalone legacy probe checks the real loopback HTTP contract without login or leaking material
+  ---
+  duration_ms: 420.8046
+  type: 'test'
+  ...
+# Subtest: standalone signserver probe checks the real loopback HTTP contract without login or leaking material
+ok 139 - standalone signserver probe checks the real loopback HTTP contract without login or leaking material
+  ---
+  duration_ms: 399.9409
+  type: 'test'
+  ...
+# Subtest: standalone lagrange-v2 probe checks the real loopback HTTP contract without login or leaking material
+ok 140 - standalone lagrange-v2 probe checks the real loopback HTTP contract without login or leaking material
+  ---
+  duration_ms: 415.9656
+  type: 'test'
+  ...
+# Subtest: probe reports missing version precisely and never treats explicit unsigned commands as a service check
+ok 141 - probe reports missing version precisely and never treats explicit unsigned commands as a service check
+  ---
+  duration_ms: 814.7888
+  type: 'test'
+  ...
+# Subtest: invalid fixture, malformed JSON and protected-command exemptions fail before any network
+ok 142 - invalid fixture, malformed JSON and protected-command exemptions fail before any network
+  ---
+  duration_ms: 1044.2019
+  type: 'test'
+  ...
+# Subtest: explicit HTTP signer sends exact bytes and returns actual Acidify SignResult
+ok 143 - explicit HTTP signer sends exact bytes and returns actual Acidify SignResult
+  ---
+  duration_ms: 35.7189
+  type: 'test'
+  ...
+# Subtest: only explicitly configured unsigned commands return not_required without HTTP
+ok 144 - only explicitly configured unsigned commands return not_required without HTTP
+  ---
+  duration_ms: 0.3162
+  type: 'test'
+  ...
+# Subtest: critical login/send commands cannot bypass signing via the unsigned list
+ok 145 - critical login/send commands cannot bypass signing via the unsigned list
+  ---
+  duration_ms: 0.3884
+  type: 'test'
+  ...
+# Subtest: v2 uses its exact request and response schema
+ok 146 - v2 uses its exact request and response schema
+  ---
+  duration_ms: 10.1936
+  type: 'test'
+  ...
+# Subtest: signer failures terminate worker before the core can continue to send
+    # Subtest: http
+    ok 1 - http
+      ---
+      duration_ms: 263.0667
+      type: 'test'
+      ...
+    # Subtest: empty
+    ok 2 - empty
+      ---
+      duration_ms: 266.9074
+      type: 'test'
+      ...
+    # Subtest: hex
+    ok 3 - hex
+      ---
+      duration_ms: 264.7033
+      type: 'test'
+      ...
+    # Subtest: version
+    ok 4 - version
+      ---
+      duration_ms: 263.2104
+      type: 'test'
+      ...
+    # Subtest: missing_version
+    ok 5 - missing_version
+      ---
+      duration_ms: 261.265
+      type: 'test'
+      ...
+    # Subtest: redirect
+    ok 6 - redirect
+      ---
+      duration_ms: 262.9244
+      type: 'test'
+      ...
+    # Subtest: timeout
+    ok 7 - timeout
+      ---
+      duration_ms: 391.5865
+      type: 'test'
+      ...
+    # Subtest: body_timeout
+    ok 8 - body_timeout
+      ---
+      duration_ms: 423.6516
+      type: 'test'
+      ...
+    # Subtest: malformed
+    ok 9 - malformed
+      ---
+      duration_ms: 292.4044
+      type: 'test'
+      ...
+    # Subtest: oversized
+    ok 10 - oversized
+      ---
+      duration_ms: 292.9941
+      type: 'test'
+      ...
+    1..10
+ok 147 - signer failures terminate worker before the core can continue to send
+  ---
+  duration_ms: 2985.0994
+  type: 'test'
+  ...
+# Subtest: unversioned SignServer responses require explicit format and keep legacy version checks strict
+ok 148 - unversioned SignServer responses require explicit format and keep legacy version checks strict
+  ---
+  duration_ms: 6.3849
+  type: 'test'
+  ...
+# Subtest: v2 rejects unsuccessful replies, wrong declared version and malformed schema without echoing response data
+ok 149 - v2 rejects unsuccessful replies, wrong declared version and malformed schema without echoing response data
+  ---
+  duration_ms: 1.8979
+  type: 'test'
+  ...
+# Subtest: redirects never forward the signing packet or bearer token to the destination
+ok 150 - redirects never forward the signing packet or bearer token to the destination
+  ---
+  duration_ms: 7.8444
+  type: 'test'
+  ...
+# Subtest: invalid inputs fail before HTTP and transport failures redact their raw messages
+ok 151 - invalid inputs fail before HTTP and transport failures redact their raw messages
+  ---
+  duration_ms: 0.6116
+  type: 'test'
+  ...
+# Subtest: all pinned protected commands resist direct unsigned overrides, including new login and Mac-only commands
+ok 152 - all pinned protected commands resist direct unsigned overrides, including new login and Mac-only commands
+  ---
+  duration_ms: 0.1903
+  type: 'test'
+  ...
+# Subtest: mapping preserves uint64, deduplicates, survives restart and isolates accounts
+ok 153 - mapping preserves uint64, deduplicates, survives restart and isolates accounts
+  ---
+  duration_ms: 24.6197
+  type: 'test'
+  ...
+# Subtest: message and event persist atomically; duplicate push adds no second event
+ok 154 - message and event persist atomically; duplicate push adds no second event
+  ---
+  duration_ms: 0.8831
+  type: 'test'
+  ...
+# Subtest: int32 exhaustion fails without wrapping or reusing IDs
+ok 155 - int32 exhaustion fails without wrapping or reusing IDs
+  ---
+  duration_ms: 0.4628
+  type: 'test'
+  ...
+# Subtest: unfinished side effects become unknown after restart, not retried
+ok 156 - unfinished side effects become unknown after restart, not retried
+  ---
+  duration_ms: 18.6085
+  type: 'test'
+  ...
+# Subtest: session snapshots have monotonic revisions and last committed state after restart
+ok 157 - session snapshots have monotonic revisions and last committed state after restart
+  ---
+  duration_ms: 16.0652
+  type: 'test'
+  ...
+# Subtest: reviewed command catalog matches actual compiled constructors and source provenance
+ok 158 - reviewed command catalog matches actual compiled constructors and source provenance
+  ---
+  duration_ms: 92.5008
+  type: 'test'
+  ...
+# Subtest: both profiles bind the full actual bundled identity and keep the exception list finite
+ok 159 - both profiles bind the full actual bundled identity and keep the exception list finite
+  ---
+  duration_ms: 170.8001
+  type: 'test'
+  ...
+# Subtest: profile selection is opt-in, reports manual/profile counts and merges only explicit additions
+ok 160 - profile selection is opt-in, reports manual/profile counts and merges only explicit additions
+  ---
+  duration_ms: 106.3948
+  type: 'test'
+  ...
+# Subtest: changed AppInfo, different platform/version, unknown profiles and protected manual overrides are rejected
+ok 161 - changed AppInfo, different platform/version, unknown profiles and protected manual overrides are rejected
+  ---
+  duration_ms: 9.1041
+  type: 'test'
+  ...
+# Subtest: source-reviewed exemptions skip HTTP, while login, client-key, sends and unreviewed commands still require signatures
+ok 162 - source-reviewed exemptions skip HTTP, while login, client-key, sends and unreviewed commands still require signatures
+  ---
+  duration_ms: 4.926
+  type: 'test'
+  ...
+# Subtest: gateway config uses the same profile binding as the independent signer config
+ok 163 - gateway config uses the same profile binding as the independent signer config
+  ---
+  duration_ms: 6.418
+  type: 'test'
+  ...
+# Subtest: an edited command catalog fails the compiled-constructor audit before use
+ok 164 - an edited command catalog fails the compiled-constructor audit before use
+  ---
+  duration_ms: 44.9532
+  type: 'test'
+  ...
+# Subtest: offline profile CLI exports a review report, refuses overwrite and rejects unspecified or unknown profiles
+ok 165 - offline profile CLI exports a review report, refuses overwrite and rejects unspecified or unknown profiles
+  ---
+  duration_ms: 783.3352
+  type: 'test'
+  ...
+# Subtest: worker buffers events during login, flushes after identity confirmation and removes its QR
+ok 166 - worker buffers events during login, flushes after identity confirmation and removes its QR
+  ---
+  duration_ms: 308.4997
+  type: 'test'
+  ...
+# Subtest: worker renews an old ticket, persists the fresh issue time, and never requests another QR
+ok 167 - worker renews an old ticket, persists the fresh issue time, and never requests another QR
+  ---
+  duration_ms: 376.6665
+  type: 'test'
+  ...
+# Subtest: worker persists bounded transport evidence with the offline snapshot without raw exceptions
+ok 168 - worker persists bounded transport evidence with the offline snapshot without raw exceptions
+  ---
+  duration_ms: 328.696
+  type: 'test'
+  ...
+# Subtest: worker refuses new operations during renewal without terminating the session
+ok 169 - worker refuses new operations during renewal without terminating the session
+  ---
+  duration_ms: 614.7822
+  type: 'test'
+  ...
+# Subtest: renewal waits for an in-flight send and preserves its successful receipt
+ok 170 - renewal waits for an in-flight send and preserves its successful receipt
+  ---
+  duration_ms: 3362.0738
+  type: 'test'
+  ...
+# Subtest: server device-verification requirement stops renewal without QR fallback
+ok 171 - server device-verification requirement stops renewal without QR fallback
+  ---
+  duration_ms: 370.4749
+  type: 'test'
+  ...
+# Subtest: cancelled first QR retains the device identity for the next launch
+ok 172 - cancelled first QR retains the device identity for the next launch
+  ---
+  duration_ms: 721.9167
+  type: 'test'
+  ...
+# Subtest: worker enforces send deduplication at the RPC boundary
+ok 173 - worker enforces send deduplication at the RPC boundary
+  ---
+  duration_ms: 328.0519
+  type: 'test'
+  ...
+# Subtest: worker applies the risk profile before any protocol request is sent
+ok 174 - worker applies the risk profile before any protocol request is sent
+  ---
+  duration_ms: 605.9234
+  type: 'test'
+  ...
+# Subtest: worker denies sensitive surfaces by default and exposes the local policy
+ok 175 - worker denies sensitive surfaces by default and exposes the local policy
+  ---
+  duration_ms: 349.9912
+  type: 'test'
+  ...
+# Subtest: an unknown core send pauses subsequent changes while allowing queries
+ok 176 - an unknown core send pauses subsequent changes while allowing queries
+  ---
+  duration_ms: 346.1657
+  type: 'test'
+  ...
+# Subtest: worker restart during an offline cooldown stops before generating a QR
+ok 177 - worker restart during an offline cooldown stops before generating a QR
+  ---
+  duration_ms: 609.3822
+  type: 'test'
+  ...
+# Subtest: worker timeout terminates login and removes the generated QR
+ok 178 - worker timeout terminates login and removes the generated QR
+  ---
+  duration_ms: 1317.2349
+  type: 'test'
+  ...
+# Subtest: worker cancel terminates login and removes the generated QR
+ok 179 - worker cancel terminates login and removes the generated QR
+  ---
+  duration_ms: 320.1558
+  type: 'test'
+  ...
+# Subtest: worker signer-fail terminates login and removes the generated QR
+ok 180 - worker signer-fail terminates login and removes the generated QR
+  ---
+  duration_ms: 305.8994
+  type: 'test'
+  ...
+# Subtest: worker expired-race terminates login and removes the generated QR
+ok 181 - worker expired-race terminates login and removes the generated QR
+  ---
+  duration_ms: 314.842
+  type: 'test'
+  ...
+# Subtest: worker cancel-race terminates login and removes the generated QR
+ok 182 - worker cancel-race terminates login and removes the generated QR
+  ---
+  duration_ms: 324.1447
+  type: 'test'
+  ...
+# Subtest: worker private-failure terminates login and removes the generated QR
+ok 183 - worker private-failure terminates login and removes the generated QR
+  ---
+  duration_ms: 302.6285
+  type: 'test'
+  ...
+# Subtest: confirmed offline during login terminates the worker without flushing unconfirmed messages
+ok 184 - confirmed offline during login terminates the worker without flushing unconfirmed messages
+  ---
+  duration_ms: 303.9337
+  type: 'test'
+  ...
+# Subtest: confirmed offline-query terminates the actual worker and settles in-flight calls
+ok 185 - confirmed offline-query terminates the actual worker and settles in-flight calls
+  ---
+  duration_ms: 336.1295
+  type: 'test'
+  ...
+# Subtest: confirmed offline-send terminates the actual worker and settles in-flight calls
+ok 186 - confirmed offline-send terminates the actual worker and settles in-flight calls
+  ---
+  duration_ms: 351.4876
+  type: 'test'
+  ...
+# Subtest: an invalid post-send receipt crosses worker IPC and is journaled as unknown without a message ID
+ok 187 - an invalid post-send receipt crosses worker IPC and is journaled as unknown without a message ID
+  ---
+  duration_ms: 323.9943
+  type: 'test'
+  ...
+# Subtest: OneBot reports unknown in-flight send, refuses queued sends and stays offline across WS reconnect
+ok 188 - OneBot reports unknown in-flight send, refuses queued sends and stays offline across WS reconnect
+  ---
+  duration_ms: 479.6879
+  type: 'test'
+  ...
+# Subtest: real worker and OneBot WS deliver requests, approve once, change a group and deliver notices
+ok 189 - real worker and OneBot WS deliver requests, approve once, change a group and deliver notices
+  ---
+  duration_ms: 471.8352
+  type: 'test'
+  ...
+1..189
+# tests 199
+# suites 0
+# pass 199
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 34378.7887

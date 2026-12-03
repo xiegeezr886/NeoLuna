@@ -3,6 +3,7 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ApiError, isObject } from '../util.js';
 import { isSignerFailureCode } from './signer-errors.js';
+import { offlineNotice } from './login-errors.js';
 import { operations } from '../operations.js';
 
 const states = new Set(['starting', 'awaiting_user', 'online', 'offline']);
@@ -23,6 +24,9 @@ export class AcidifyBackend extends EventEmitter {
       online_basis: 'login_and_offline_events', protocol_connection_observed: false,
       terminal_failure: this.terminalFailure ?? null,
       account_safety: this.accountSafety ?? null,
+      risk_control: this.risk ?? null,
+      read_cache: this.readCache ?? null,
+      traffic: this.traffic ?? null,
       offline_category: this.offlineCategory ?? null,
       session_renewal: this.sessionRenewal ?? null,
       session_transport: this.sessionTransport ?? null,
@@ -78,7 +82,16 @@ export class AcidifyBackend extends EventEmitter {
           const line = stderr.slice(0, end).trim(); stderr = stderr.slice(end + 1);
           if (line === 'NEOLUNA_SIGNER_FATAL') { this.signerState = 'failed'; this.endSession(this.signerFailure ?? 'SIGNER_FAILED'); }
           const offline = /^NEOLUNA_OFFLINE:([A-Z_]{1,64})$/.exec(line);
-          if (offline) { this.offlineCategory = offline[1]; this.failure(offline[1]); }
+          if (offline) {
+            this.offlineCategory = offline[1];
+            this.failure(offline[1]);
+            // Synthesise the notice here rather than in the worker: the worker is
+            // about to exit and an async IPC message would race the exit. The
+            // gateway turns this into a stored, replayable OneBot event.
+            this.emit('event', { type: 'other', body: { time: Math.floor(Date.now() / 1000),
+              post_type: 'notice', notice_type: 'bot_offline', tag: offline[1],
+              message: offlineNotice(offline[1]) } });
+          }
           const signerMatch = /^NEOLUNA_SIGNER_FATAL:([A-Z_]{1,64})$/.exec(line);
           if (signerMatch) {
             this.signerState = 'failed';
@@ -98,6 +111,9 @@ export class AcidifyBackend extends EventEmitter {
         }
         else if (m.type === 'signer' && m.value === 'responded' && this.signerState !== 'failed') this.signerState = m.value;
         else if (m.type === 'safety' && isObject(m.value)) this.accountSafety = m.value;
+        else if (m.type === 'risk' && isObject(m.value)) { this.risk = m.value; this.emit('risk', m.value); }
+        else if (m.type === 'read_cache' && isObject(m.value)) this.readCache = m.value;
+        else if (m.type === 'traffic' && isObject(m.value)) this.traffic = m.value;
         else if (m.type === 'session_renewal' && isObject(m.value)) { this.sessionRenewal = m.value; this.emit('session_renewal', m.value); }
         else if (m.type === 'session_transport' && isObject(m.value)) { this.sessionTransport = m.value; this.emit('session_transport', m.value); }
         else if (m.type === 'qr') this.emit('qr', m.path);

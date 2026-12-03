@@ -1,0 +1,19 @@
+{
+  "backend": "upstream",
+  "account": "REPLACE_WITH_YOUR_QQ_NUMBER",
+  "dataDir": "data/upstream",
+  "scripts": [],
+  "reverseWs": {
+    "url": "ws://127.0.0.1:6700/onebot/v11/ws",
+    "tokenEnv": "NEOLUNA_ONEBOT_TOKEN",
+    "heartbeatMs": 15000,
+    "reconnectMs": 3000
+  },
+  "upstream": {
+    "url": "ws://127.0.0.1:3001/",
+    "tokenEnv": "NEOLUNA_UPSTREAM_TOKEN",
+    "connectTimeoutMs": 10000,
+    "requestTimeoutMs": 20000,
+    "reconnectMs": 3000
+  }
+}

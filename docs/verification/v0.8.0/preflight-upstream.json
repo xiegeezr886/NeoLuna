@@ -1,0 +1,22 @@
+﻿{
+  "configuration_valid": true,
+  "backend": "upstream",
+  "network_started": false,
+  "live_login": "NOT_TESTED",
+  "signature_validity": "NOT_TESTED",
+  "scripts_configured": 0,
+  "scripts_executed": false,
+  "checks": [
+    "configuration",
+    "token_presence",
+    "upstream_configuration"
+  ],
+  "upstream": {
+    "transport": "onebot11-forward-websocket",
+    "url_host": "127.0.0.1:3001",
+    "token_configured": true,
+    "session_owner": "upstream_and_official_client",
+    "connectivity": "NOT_TESTED"
+  },
+  "note": "This process holds no QQ session. Connectivity, upstream compatibility and OneBot action coverage are not proven by this check."
+}

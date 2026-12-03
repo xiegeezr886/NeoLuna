@@ -13,7 +13,7 @@ function fixture(t, policy = {}) {
   const options = { root, clock: () => time, policy };
   const open = (overrides = {}) => { const resource = new AccountSafety('10001', { ...options, ...overrides }); resources.push(resource); return resource; };
   const safety = open();
-  return { root, profile, options, safety, open, advance: ms => { time += ms; } };
+  return { root, profile, options, safety, open, advance: ms => { time += ms; }, now: () => time };
 }
 
 test('account lock excludes different data profiles and is released on close', t => {
@@ -78,8 +78,54 @@ test('duplicate sends and unknown-outcome cooldown survive a process restart', t
   assert.ok(!JSON.stringify(next.state).includes('"text"'));
 });
 
+test('repeated kicks double the offline backoff within one day and are capped', t => {
+  const { safety, open, advance, now } = fixture(t);
+  const base = safetyDefaults.offlineCooldownMs, cap = safetyDefaults.maxOfflineCooldownMs;
+  for (const [index, cooldown] of [base, base * 2, base * 4, base * 8, cap, cap].entries()) {
+    const at = now();
+    safety.recordOffline('KICKED_SESSION_EXPIRED');
+    const status = safety.status();
+    assert.equal(status.offline_not_before, at + cooldown);
+    assert.equal(status.offline_count_24h, index + 1);
+    advance(cooldown); // Consume the cooldown before the next incident.
+  }
+  safety.close();
+  const restarted = open();
+  assert.equal(restarted.status().offline_count_24h, 6);
+  advance(86400000);
+  restarted.recordOffline('KICKED_SESSION_EXPIRED');
+  assert.equal(restarted.status().offline_count_24h, 1);
+  assert.equal(restarted.status().offline_not_before, now() + base);
+});
+
 test('policy validation rejects typos, zero budgets and excessive values', () => {
   assert.deepEqual(safetyPolicy(), safetyDefaults);
-  for (const policy of [null, { unknown: 1 }, { mutationsPerMinute: 0 }, { rpcMinIntervalMs: -1 }, { offlineCooldownMs: 86400001 }])
+  for (const policy of [null, { unknown: 1 }, { mutationsPerMinute: 0 }, { rpcMinIntervalMs: -1 }, { offlineCooldownMs: 86400001 },
+    { offlineCooldownMs: 3600000, maxOfflineCooldownMs: 1800000 }, { maxOfflineCooldownMs: 0 }])
     assert.throws(() => safetyPolicy(policy));
+});
+
+test('a session cut short is treated as a refusal and jumps straight to the ceiling', t => {
+  const { safety, advance, now } = fixture(t, { offlineCooldownMs: 60000, maxOfflineCooldownMs: 3600000, shortSessionMs: 600000 });
+  safety.recordOffline('KICKED_SESSION_EXPIRED', { onlineMs: 3 * 60000 });
+  const short = safety.status();
+  assert.equal(short.short_session_kicks, 1);
+  assert.equal(short.offline_not_before, now() + 3600000, 'short session goes to max, not the base cooldown');
+  // A session that ran longer than the threshold keeps the ordinary doubling.
+  advance(3600001);
+  safety.recordOffline('KICKED_SESSION_EXPIRED', { onlineMs: 110 * 60000 });
+  const long = safety.status();
+  assert.equal(long.short_session_kicks, 1);
+  assert.equal(long.offline_not_before, now() + 120000, 'second kick doubles the 60s base cooldown');
+});
+
+test('repeated logins inside an hour are refused before the core is constructed', t => {
+  const { safety, profile, advance } = fixture(t, { loginMinIntervalMs: 0, loginsPerHour: 2 });
+  safety.beginLogin(profile, { version: 'test' });
+  safety.beginLogin(profile, { version: 'test' });
+  assert.equal(safety.status().logins_last_hour, 2);
+  assert.throws(() => safety.beginLogin(profile, { version: 'test' }), { code: 'LOGIN_BUDGET' });
+  advance(3600001);
+  safety.beginLogin(profile, { version: 'test' });
+  assert.equal(safety.status().logins_last_hour, 1, 'the window slid past the older attempts');
 });

@@ -27,7 +27,7 @@ function setup(t, profile = undefined, bundle = core.AppInfo.Bundled.Linux_39038
 test('reviewed command catalog matches actual compiled constructors and source provenance', () => {
   const report = verifyCommandCatalog();
   assert.equal(report.service_definitions, 18); assert.equal(report.distinct_commands, 16);
-  const root = new URL('./fixtures/acidify-source/', import.meta.url);
+  const root = new URL('../research/2026-12-01/phase2/LagrangeDev--acidify/', import.meta.url);
   for (const entry of catalog.services) {
     const content = readFileSync(new URL(entry.source.path, root));
     assert.equal(createHash('sha256').update(content).digest('hex'), entry.source.sha256);

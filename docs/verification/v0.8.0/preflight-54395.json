@@ -1,0 +1,79 @@
+﻿{
+  "configuration_valid": true,
+  "backend": "acidify",
+  "network_started": false,
+  "live_login": "NOT_TESTED",
+  "signature_validity": "NOT_TESTED",
+  "scripts_configured": 0,
+  "scripts_executed": false,
+  "checks": [
+    "configuration",
+    "token_presence",
+    "pinned_core",
+    "signing_policy_fingerprint",
+    "command_catalog",
+    "appinfo_parse",
+    "signer_version_declaration",
+    "cancelled_scope_before_construction",
+    "offline_bot_construction",
+    "adapter_methods",
+    "unsigned_profile_binding"
+  ],
+  "account_safety": {
+    "policy": {
+      "loginMinIntervalMs": 300000,
+      "offlineCooldownMs": 1800000,
+      "maxOfflineCooldownMs": 21600000,
+      "rpcMinIntervalMs": 500,
+      "mutationMinIntervalMs": 3000,
+      "mutationsPerMinute": 10,
+      "duplicateWindowMs": 60000,
+      "unknownCooldownMs": 60000
+    },
+    "lock_scope": "same_os_user",
+    "state_checked": false,
+    "core_transport_reconnect": "not_controlled"
+  },
+  "session_renewal": {
+    "policy": {
+      "enabled": false,
+      "intervalMs": 7200000,
+      "timeoutMs": 90000,
+      "drainTimeoutMs": 30000
+    },
+    "scheduling_basis": "credential_issue_time",
+    "live_verified": false
+  },
+  "risk_control": {
+    "policy": {
+      "enabled": true,
+      "activeHours": null,
+      "warmupMs": 120000,
+      "sessionMaxMs": 0,
+      "messagesPerHour": 120,
+      "messagesPerPeerPerHour": 20,
+      "jitterMs": 300,
+      "allowSensitive": false
+    },
+    "live_verified": false,
+    "scope": "local_workload_and_surface_rules",
+    "server_side_detection": "not_controlled"
+  },
+  "warnings": [
+    "AppInfo declares Linux, but this host is win32: run the protocol worker on the declared platform so its transport behaviour matches the identity it presents."
+  ],
+  "signing_policy": {
+    "core_version": "1.7.3",
+    "source_commit": "20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61",
+    "platform": "linux",
+    "protected_commands": 94,
+    "known_required_commands": 432,
+    "unsigned_profile": "linux-54395-basic",
+    "explicit_unsigned_commands": 0,
+    "profile_unsigned_commands": 9,
+    "effective_unsigned_commands": 9,
+    "unknown_command_behavior": "SIGNATURE_REQUIRED"
+  },
+  "protocol_version": "3.2.35-54395",
+  "note": "Configuration and API checks do not prove signer availability, signature validity, or QQ compatibility."
+}

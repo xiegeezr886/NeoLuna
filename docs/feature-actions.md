@@ -1,6 +1,8 @@
 # 功能动作与脚本
 
-NeoLuna 0.5.0。以下实现已经过本地适配器、数据库、替代核心子进程和 OneBot WebSocket 测试，尚未通过真实 QQ 账号验收。运行仍需要匹配的 AppInfo 和经过核查的签名服务；新增功能未扩大签名豁免清单。
+NeoLuna 0.7.0。以下实现已经过本地适配器、数据库、替代核心子进程和 OneBot WebSocket 测试，尚未通过真实 QQ 账号验收。运行仍需要匹配的 AppInfo 和经过核查的签名服务；新增功能未扩大签名豁免清单。
+
+从 0.6.0 起，`acidify.risk` 默认把 QQ 空间全部动作、群文件上传与变更、群公告、精华列为敏感面：`allowSensitive` 为 `false` 时这些请求在进入协议核心前返回 `SENSITIVE_ACTION_BLOCKED`（retcode 1405）。这不是接口缺失，而是本地风控策略；原因与恢复代价见 [个人号协议路线的风控面复核与调整](risk-control-route.md)。
 
 消息封装使用 OneBot v11 的 `action`、`params`、`echo`，响应保持 `status/retcode/data/echo`。群公告、群文件、精华、回应、QQ 空间属于扩展动作，参数和返回值不承诺与所有其他框架一致。
 

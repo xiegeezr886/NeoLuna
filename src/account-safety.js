@@ -9,7 +9,11 @@ import { operations } from './operations.js';
 
 // These are local workload limits, not QQ's unpublished risk-control thresholds.
 export const safetyDefaults = Object.freeze({
-  loginMinIntervalMs: 300000, offlineCooldownMs: 1800000,
+  loginMinIntervalMs: 300000, offlineCooldownMs: 1800000, maxOfflineCooldownMs: 21600000,
+  // A session that dies before it ever got going was refused, not expired. Five
+  // logins in three hours on 2026-12-03 turned a 110-minute session into a
+  // 3-minute one; both limits below exist to stop that spiral.
+  shortSessionMs: 600000, loginsPerHour: 2,
   rpcMinIntervalMs: 500, mutationMinIntervalMs: 3000,
   mutationsPerMinute: 10, duplicateWindowMs: 60000, unknownCooldownMs: 60000
 });
@@ -22,12 +26,16 @@ export function safetyPolicy(input = {}) {
     policy[key] = safeNumber(policy[key], `safety.${key}`, key === 'mutationsPerMinute' ? 1 : 0);
     if (policy[key] > (key === 'mutationsPerMinute' ? 120 : 86400000)) throw new Error(`safety.${key} is too large`);
   }
+  if (policy.maxOfflineCooldownMs < policy.offlineCooldownMs)
+    throw new Error('safety.maxOfflineCooldownMs must not be smaller than offlineCooldownMs');
   return policy;
 }
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fingerprint = value => hash(JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() :
   isObject(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item));
+// Exported so the explicit migration tool and this guard cannot drift apart.
+export const accountProfileFingerprint = value => fingerprint(value);
 export const mutatingRpc = (method, args) => ['send', 'recall'].includes(method) ||
   (method === 'invoke' && operations[args[0]]?.mutates === true);
 
@@ -57,13 +65,36 @@ export class AccountSafety {
       throw new ApiError(1509, 'Use the existing account data directory and protocol identity; migrate the profile explicitly before changing either', 'ACCOUNT_PROFILE_CHANGED');
     const until = Math.max(s.loginNotBefore ?? 0, s.offlineNotBefore ?? 0);
     if (time < until) throw new ApiError(1429, `Account login cooldown: retry after ${until - time} ms`, 'LOGIN_COOLDOWN');
+    // Repeated logins are themselves the signal. Count attempts, including ones
+    // that end in an expired QR: the server saw those too.
+    const recent = (s.loginHistory ?? []).filter(at => at > time - 3600000);
+    if (this.policy.loginsPerHour > 0 && recent.length >= this.policy.loginsPerHour)
+      throw new ApiError(1429, `Local login budget reached (${recent.length} in the last hour); wait before trying again`, 'LOGIN_BUDGET');
+    s.loginHistory = [...recent, time].slice(-64);
     s.profile = profile;
     s.loginNotBefore = time + this.policy.loginMinIntervalMs;
     this.save(); // Commit before constructing the core, whose constructor starts TCP.
   }
-  recordOffline(category) {
-    this.state.offlineNotBefore = Math.max(this.state.offlineNotBefore ?? 0, this.clock() + this.policy.offlineCooldownMs);
-    this.state.offlineCategory = category;
+  recordOffline(category, { onlineMs } = {}) {
+    const time = this.clock(), s = this.state, p = this.policy;
+    // Every confirmed kick within the same day doubles the next backoff. Relogging
+    // on a fixed short interval after repeated kicks is the behaviour that most
+    // clearly turns one incident into an account-level problem.
+    const history = (s.offlineHistory ?? []).filter(at => at > time - 86400000);
+    history.push(time);
+    s.offlineHistory = history.slice(-16);
+    let cooldown = Math.min(p.offlineCooldownMs * 2 ** Math.max(0, history.length - 1), p.maxOfflineCooldownMs);
+    // A session cut short before it could be used is a refusal, not an expiry:
+    // retrying in 30 minutes would be refused the same way, and each retry makes
+    // the next one worse. Go straight to the ceiling instead.
+    const short = Number.isFinite(onlineMs) && p.shortSessionMs > 0 && onlineMs < p.shortSessionMs;
+    if (short) {
+      cooldown = p.maxOfflineCooldownMs;
+      s.shortSessionKicks = (s.shortSessionKicks ?? 0) + 1;
+    }
+    s.offlineNotBefore = Math.max(s.offlineNotBefore ?? 0, time + cooldown);
+    s.offlineCategory = category;
+    s.offlineCount24h = history.length;
     this.save();
   }
   takeRpc(method, args) {
@@ -95,6 +126,10 @@ export class AccountSafety {
   status() {
     return { policy: this.policy, account_lock: true, profile_bound: !!this.state.profile,
       login_not_before: Math.max(this.state.loginNotBefore ?? 0, this.state.offlineNotBefore ?? 0),
+      offline_not_before: this.state.offlineNotBefore ?? 0,
+      offline_count_24h: this.state.offlineCount24h ?? 0,
+      short_session_kicks: this.state.shortSessionKicks ?? 0,
+      logins_last_hour: (this.state.loginHistory ?? []).filter(at => at > this.clock() - 3600000).length,
       mutation_not_before: Math.max(this.state.mutationNotBefore ?? 0, this.state.unknownNotBefore ?? 0),
       last_offline_category: this.state.offlineCategory ?? null };
   }
