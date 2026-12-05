@@ -37,15 +37,17 @@ Android 上 `process.platform` 是 `linux`，平台一致性检查会通过，�
 
 ### 签名服务：按运行端内嵌
 
-签名服务要加载官方 Linux QQ 的模块（`wrapper.node`，x86_64 glibc）。包里带什么，取决于这个运行端的内核能不能加载它：
+签名服务要加载官方 Linux QQ 的模块（`wrapper.node`，x86_64 glibc）。包里带什么，取决于这个运行端的内核能不能加载它，以及**构建机上有没有这个模块**：
 
 | 归档 | 带签名服务源码 | 带官方模块 | 一键安装 |
 | --- | --- | --- | --- |
-| `win-x64.zip` | 是 | **是** | `setup-signer.ps1` → 在 WSL2 里装 |
-| `linux-x64.tar.gz` | 是 | **是** | `./setup-signer.sh` |
-| `darwin-arm64/x64.tar.gz` | 是 | **是** | 拷进 bridged Linux VM 后 `./setup-signer.sh` |
+| `win-x64.zip` | 是 | 看构建机 | `setup-signer.ps1` → 在 WSL2 里装 |
+| `linux-x64.tar.gz` | 是 | 看构建机 | `./setup-signer.sh` |
+| `darwin-arm64/x64.tar.gz` | 是 | 看构建机 | 拷进 bridged Linux VM 后 `./setup-signer.sh` |
 | `linux-arm64.tar.gz` | 是 | 否（x86_64 模块加载不了） | 指向同网段的 x86_64 Linux |
 | `android-arm64.tar.gz` | 是 | 否（Termux 是 bionic） | 指向同网段的 x86_64 Linux |
+
+**"看构建机"是刻意的**：官方模块不随仓库分发（`data/signer-env/` 不入库），所以从仓库直接构建——比如 GitHub Actions 打 tag——出来的归档**只有源码**，`signer/MODULE-NOT-BUNDLED.txt` 会说明怎么用你自己的官方安装包生成它；维护者在本机（`data/signer-env/module-3.2.35-54395/` 在位）构建时才会把模块内嵌进去。归档根目录的 `README.md` 会写明这一个包属于哪种情况。
 
 `setup-signer.sh` 做四件事：确认本机是 x86_64、生成随机 `signer.token`、把 `signer/module/*` 放到服务目录、执行 `signer/install.sh`（编译 `libneoluna-sign.so`、装 systemd 单元、跑带鉴权的就绪检查）。全程不联网。
 

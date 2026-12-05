@@ -1,0 +1,29 @@
+[Unit]
+Description=NeoLuna independent local QQ protocol signer
+After=network.target
+
+[Service]
+Type=simple
+User=neoluna-sign
+Group=neoluna-sign
+WorkingDirectory=/opt/neoluna-signer
+Environment=LD_LIBRARY_PATH=/opt/neoluna-signer
+ExecStart=/usr/bin/python3 /opt/neoluna-signer/server.py --directory /opt/neoluna-signer --token-file /etc/neoluna-signer.token
+Restart=no
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+MemoryMax=512M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

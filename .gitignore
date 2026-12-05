@@ -10,7 +10,6 @@ __pycache__/
 *.pyc
 research/
 publish/
-signer/
 *.zip
 *.tar
 *.deb
@@ -23,6 +22,12 @@ id_ed25519*
 login-qr*.png
 .env.*
 promo/
+
+# signer/ 的源码随仓库发布（归档要靠它构建）；只忽略运行期产物。
+signer/__pycache__/
+signer/*.pyc
+signer/signer.token
+signer/MODULE-NOT-BUNDLED.txt
 
 # 本机临时抓取物：浏览器配置目录（含 Cookie）、会话导出与访问码
 _zcode/

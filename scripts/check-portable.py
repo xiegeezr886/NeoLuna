@@ -82,17 +82,20 @@ def verify(target):
         text = readme.read_text(encoding='utf-8')
         if f'NeoLuna {version}' not in text or mark not in text:
             raise ValueError(f'README does not look like the {target} install guide')
-        if target in SIGNER_MODULE_HOSTS:
-            module = folder / 'signer' / 'module' / 'wrapper.node'
-            if not module.is_file():
-                raise ValueError('archive is missing the bundled signer module')
+        # The official module is not redistributable with the repository, so an
+        # archive built from a checkout carries the signer source only. Either form
+        # is valid: with the module (verified against the pinned hash) or with the
+        # note that tells the operator how to produce it from their own package.
+        module = folder / 'signer' / 'module' / 'wrapper.node'
+        note = folder / 'signer' / 'MODULE-NOT-BUNDLED.txt'
+        if module.is_file():
             with module.open('rb') as stream:
                 if hashlib.file_digest(stream, 'sha256').hexdigest() != SIGNER_MODULE_SHA256:
                     raise ValueError('bundled signer module does not match the pinned SHA-256')
-            if target.startswith('win-') and not (folder / 'setup-signer.ps1').is_file():
-                raise ValueError('windows archive is missing setup-signer.ps1')
-        elif not (folder / 'signer' / 'MODULE-NOT-BUNDLED.txt').is_file():
-            raise ValueError('archive is missing signer/MODULE-NOT-BUNDLED.txt')
+        elif not note.is_file():
+            raise ValueError('archive carries neither the signer module nor signer/MODULE-NOT-BUNDLED.txt')
+        if target.startswith('win-') and not (folder / 'setup-signer.ps1').is_file():
+            raise ValueError('windows archive is missing setup-signer.ps1')
         if target.startswith('android-'):
             if not (folder / 'install-termux.sh').is_file():
                 raise ValueError('android archive is missing install-termux.sh')

@@ -6,7 +6,7 @@
 NeoLuna.cmd          启动器（无参数 = 离线体检）
 setup-signer.ps1     在 WSL2 里安装随包携带的签名服务
 scripts\wsl\         首次使用时的环境准备（启用 WSL2、装 Ubuntu、建账户）
-signer\              签名服务源码 + 内嵌的官方模块（module\wrapper.node）
+signer\              {{SIGNER_TREE}}
 config.acidify.example.json   配置模板
 runtime\node.exe     自带的 Node.js
 ```
@@ -97,4 +97,4 @@ Get-FileHash -Algorithm SHA256 .\NeoLuna-{{VERSION}}-win-x64.zip
 
 ## 边界
 
-包里没有 QQ 客户端、没有账号会话、没有令牌。签名模块是官方 Linux QQ 的二进制副本，用**你自己的**那份；这个归档里内嵌的是本项目已校验的同一份。风控上限与判据见项目文档 `docs/risk-control-route-v6.md`。
+包里没有 QQ 客户端、没有账号会话、没有令牌。签名模块是官方 Linux QQ 的二进制副本，用**你自己的**那份：构建机上有它时归档会内嵌同一份并按其 SHA-256 校验，没有时见 `signer\MODULE-NOT-BUNDLED.txt`。风控上限与判据见项目文档 `docs/risk-control-route-v6.md`。

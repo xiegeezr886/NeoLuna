@@ -86,15 +86,26 @@ SIGNER_MODULE_FILES = ['wrapper.node', 'libbugly.so', 'libcrbase.so', 'module.js
 SIGNER_MODULE_HOSTS = {'win-x64', 'linux-x64', 'darwin-arm64', 'darwin-x64'}
 
 
-def stage_signer_module(stage, target):
+def stage_signer_module(stage, target, available):
     """Return True when the official module was bundled for this target."""
-    if target not in SIGNER_MODULE_HOSTS:
+    if target not in SIGNER_MODULE_HOSTS or not available:
         return False
     for name in SIGNER_MODULE_FILES:
         dest = stage / 'signer' / 'module' / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SIGNER_MODULE_DIR / name, dest)
     return True
+
+
+def module_available():
+    """Whether this machine holds the official module to bundle.
+
+    The module is not redistributable with the repository, so a checkout has no
+    data/signer-env/... and the archive carries the signer source only: the readme
+    then says so and signer/MODULE-NOT-BUNDLED.txt names the fix. A build machine
+    that holds the module still produces an archive that bundles it.
+    """
+    return all((SIGNER_MODULE_DIR / name).is_file() for name in SIGNER_MODULE_FILES)
 
 
 def verify_imports(stage):
@@ -127,7 +138,7 @@ def verify_imports(stage):
         raise SystemExit('\n'.join(lines))
 
 
-def stage_readme(stage, target, version):
+def stage_readme(stage, target, version, bundled):
     """Each archive gets its own README.md: the install flow differs per platform.
 
     Upper-case name on purpose — it is the one file every archive must carry at its
@@ -135,11 +146,16 @@ def stage_readme(stage, target, version):
     """
     key = 'android-arm64' if target == ANDROID else ('darwin' if target.startswith('darwin-') else target)
     text = (ROOT / 'packaging' / 'readme' / f'{key}.md').read_text(encoding='utf-8')
+    separator = '\\' if target.startswith(('win-', 'darwin-')) else '/'
+    tree = ('签名服务源码 + 内嵌的官方模块（module' + separator + 'wrapper.node）' if bundled
+            else '签名服务源码（**未**内嵌官方模块，见 signer' + separator + 'MODULE-NOT-BUNDLED.txt）')
+    text = text.replace('{{SIGNER_TREE}}', tree)
     text = text.replace('{{VERSION}}', version).replace('{{ARCH}}', target.rsplit('-', 1)[-1])
     (stage / 'README.md').write_text(text, encoding='utf-8')
 
 
 def stage_app(stage, target, version):
+    bundled = module_available()
     for name in FILES:
         dest = stage / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +177,7 @@ def stage_app(stage, target, version):
     package = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))
     package.pop('scripts', None)
     (stage / 'package.json').write_text(json.dumps(package, indent=2) + '\n', encoding='utf-8')
-    stage_readme(stage, target, version)
+    stage_readme(stage, target, version, bundled)
     launcher = 'NeoLuna.cmd' if target.startswith('win-') else ('NeoLuna.command' if target.startswith('darwin-') else 'NeoLuna.sh')
     src = ROOT / 'packaging' / ('launch.cmd' if target.startswith('win-') else 'launch.sh')
     (stage / launcher).write_bytes(src.read_text(encoding='utf-8').replace('\n', '\r\n' if target.startswith('win-') else '\n').encode())
@@ -177,7 +193,7 @@ def stage_app(stage, target, version):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, dest)
     # Signer setup: the same script works on native Linux, WSL2 and a macOS Linux VM.
-    staged_module = stage_signer_module(stage, target)
+    staged_module = stage_signer_module(stage, target, bundled)
     (stage / 'setup-signer.sh').write_bytes((ROOT / 'packaging/setup-signer.sh').read_text(encoding='utf-8').replace('\r\n', '\n').encode())
     if target.startswith('win-'):
         # PowerShell 5.1 reads a BOM-less UTF-8 script as GBK; the Chinese messages

@@ -5,7 +5,7 @@
 ```text
 NeoLuna.sh          启动器（无参数 = 离线体检）
 setup-signer.sh     安装随包携带的签名服务（systemd）
-signer\             签名服务源码 + 内嵌的官方模块（module\wrapper.node）
+signer\             {{SIGNER_TREE}}
 config.acidify.example.json   配置模板
 runtime\node        自带的 Node.js（glibc 构建，不是 musl/Alpine）
 ```
@@ -92,4 +92,4 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ## 边界
 
-包里没有 QQ 客户端、没有账号会话、没有令牌。签名模块是官方 Linux QQ 的二进制副本，内嵌的这一份已按 `signer/server.py` 里钉死的 SHA-256 校验。风控上限与判据见项目文档 `docs/risk-control-route-v6.md`。
+包里没有 QQ 客户端、没有账号会话、没有令牌。签名模块是官方 Linux QQ 的二进制副本：构建机上有它时归档会内嵌一份并按其 SHA-256 校验，没有时见 `signer/MODULE-NOT-BUNDLED.txt`（用你自己的安装包提取）。风控上限与判据见项目文档 `docs/risk-control-route-v6.md`。

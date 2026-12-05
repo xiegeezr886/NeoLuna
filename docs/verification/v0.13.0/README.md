@@ -53,7 +53,9 @@ verify win-x64 / darwin-arm64 / darwin-x64 / linux-arm64 / android-arm64
                      → Verified: <target>, NeoLuna-v0.13.0-<target>
 ```
 
-`smoke` 需要在本机原生执行，所以只有 linux-x64 真正跑起来过；其余五个只做结构校验（与 CI 里 ubuntu/macos/windows runner 各自的原生 smoke 互补）。
+同一套流程在**模拟 CI 的干净副本**上又跑了一遍（只拷 tracked + 未忽略文件、先 `pnpm install --frozen-lockfile --ignore-scripts`、没有 `data/`、没有官方模块）：六个目标照样构建并校验通过，linux-x64 的 smoke 也通过，归档里是 `signer/MODULE-NOT-BUNDLED.txt`，归档 README 写明"未内嵌官方模块"。这正是打 tag 后 GitHub Actions 会走的路径。
+
+`smoke` 需要在本机原生执行，所以只有 linux-x64 真正跑起来过；其余五个只做结构校验（与 CI 里各平台 runner 的原生 smoke 互补）。
 
 ## 3 未验证（不宣称）
 
@@ -61,7 +63,7 @@ verify win-x64 / darwin-arm64 / darwin-x64 / linux-arm64 / android-arm64
 | --- | --- |
 | `OFFICIAL_ENGINE_LIST` 在实号上的效果 | **未验证**：没有登录，也没有抓包；那 50 条在官方名单外的指令是否真的可以不带签名，仍只有静态证据 |
 | 名单的消费点 | 未定位：名单在 54395 里被建成 `unordered_set<std::string>` 后从未被查询，模块内唯一的字符串成员测试发生在有序集合上（见 `docs/round4-conformance.md` §3） |
-| 便携包 | 本机六个归档都已构建并校验（见 §2），但**归档本身没有在 macOS / Windows / arm64 上真跑过**；CI 打 tag 时才会在各平台 runner 上做原生 smoke |
+| 便携包 | 六个归档本机构建并校验；从仓库（CI）构建的归档只带签名服务源码、不带官方模块（模块不随仓库分发），归档 README 与 `signer/MODULE-NOT-BUNDLED.txt` 会说明；**归档没有在 macOS / Windows / arm64 上真跑过** |
 | 网页控制台 | 页面版本号是构建时写死的常量，`data/console-ui` 不在仓库里；本版重建前端并重启控制台服务后显示 0.13.0，过程见 [网页控制台](../../web-console.md#页面上的版本号从哪来) |
 | 桌面端 | 本版**没有重跑** `cargo test` 与 `pnpm check:desktop`（需要 Rust 工具链与真实窗口）；数字引用自 0.12.0 的记录 |
 | 签名服务实机 | 探针的新字段只在回环夹具上跑过；真实签名服务的取值未采集 |

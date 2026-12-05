@@ -5,14 +5,14 @@
 ```text
 NeoLuna.command      启动器（Finder 双击，或终端 ./NeoLuna.command）
 setup-signer.sh      在 Linux VM 里安装签名服务（见下）
-signer\              签名服务源码 + 内嵌的官方模块（module/wrapper.node）
+signer\              {{SIGNER_TREE}}
 config.acidify.example.json   配置模板
 runtime/node         自带的 Node.js
 ```
 
 ## 这个包的边界：签名必须跑在 Linux VM 里
 
-官方签名模块是 Linux glibc 的 ELF 共享库，macOS 加载不了。归档里**带着**这个模块，是为了让你把它拷进一台 Linux VM，而不是在 macOS 本地跑。
+官方签名模块是 Linux glibc 的 ELF 共享库，macOS 加载不了。构建机上有这个模块时归档会内嵌一份，就是为了让你把它拷进一台 Linux VM；没有时按 `signer/MODULE-NOT-BUNDLED.txt` 在你自己的 Linux VM 上用官方安装包提取——总之签名不在 macOS 本地跑。
 
 所以 macOS 上的完整形态是：
 
