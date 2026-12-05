@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SessionRenewal, renewalPolicy } from '../src/session-renewal.js';
 
-function fixture({ age = 0, issuedUnknown = false, drain = async () => {}, renew, policy } = {}) {
+function fixture({ age = 0, issuedUnknown = false, drain = async () => {}, renew, policy, ttlHint = () => null, random = () => 0 } = {}) {
   let time = 100000000, issuedAt = issuedUnknown ? null : time - age, calls = 0, nextId = 0;
   const timers = new Map(), failures = [], states = [];
-  const controller = new SessionRenewal({ policy: { enabled: true, ...policy }, clock: () => time,
+  // jitterMs defaults to 0 here so every scheduling assertion stays exact; the
+  // jitter behaviour has its own test below.
+  const controller = new SessionRenewal({ policy: { enabled: true, jitterMs: 0, ...policy }, clock: () => time,
     setTimer: (fn, ms) => { const id = ++nextId; timers.set(id, { fn, at: time + ms }); return id; },
     clearTimer: id => timers.delete(id), credentials: () => ({ hasA1: true, issuedAt }), drain,
+    ttlHint, random,
     renew: async () => { calls++; if (renew) await renew(); else issuedAt = time; },
     onChange: status => states.push(status.phase), onFailure: error => failures.push(error.code)
   });
@@ -78,9 +81,46 @@ test('stop while draining never enters the renewal call', async () => {
 });
 
 test('invalid policies fail offline', () => {
-  assert.equal(renewalPolicy().enabled, false);
-  for (const policy of [null, { enabled: 'true' }, { intervalMs: 0 }, { intervalMS: 60000 }, { timeoutMs: 120001 }])
+  // Renewal ships enabled: it is the only place the server can say "confirm this
+  // device" in a machine-readable form, and a closed lane sees only blind kicks.
+  assert.equal(renewalPolicy().enabled, true);
+  assert.equal(renewalPolicy().jitterMs, 600000);
+  for (const policy of [null, { enabled: 'true' }, { intervalMs: 0 }, { intervalMS: 60000 }, { timeoutMs: 120001 },
+    { jitterMs: 3600001 }])
     assert.throws(() => renewalPolicy(policy));
+});
+
+test('scheduling jitter only ever moves a renewal earlier', async () => {
+  // Half of a 10-minute jitter: the attempt lands 5 minutes before the 2h mark.
+  const f = fixture({ age: 0, policy: { jitterMs: 600000 }, random: () => 0.5 });
+  f.controller.start();
+  await f.advance(7200000 - 300000 - 1); assert.equal(f.calls(), 0);
+  await f.advance(1); assert.equal(f.calls(), 1);
+  // Never later: with jitter at its maximum the attempt is still inside the base.
+  const late = fixture({ age: 0, policy: { jitterMs: 600000 }, random: () => 0.999999 });
+  late.controller.start();
+  await late.advance(7200000); assert.equal(late.calls(), 1);
+  f.controller.stop(); late.controller.stop();
+});
+
+test('jitter can never shorten a renewal by more than half of its base', async () => {
+  // A 10-minute interval under the widest allowed jitter: the draw is capped at
+  // half the base, so the attempt lands between 5 and 10 minutes instead of on
+  // the one-minute floor.
+  const f = fixture({ age: 0, policy: { intervalMs: 600000, jitterMs: 3600000 }, random: () => 0.999999 });
+  f.controller.start();
+  await f.advance(300000); assert.equal(f.calls(), 0);
+  await f.advance(1); assert.equal(f.calls(), 1);
+  f.controller.stop();
+});
+
+test('an observed shorter ticket lifetime pulls the renewal inside it', async () => {
+  const f = fixture({ age: 0, ttlHint: () => 3600000 });
+  f.controller.start();
+  // 80% of the observed one-hour lifetime, not the two-hour configured interval.
+  await f.advance(2880000 - 1); assert.equal(f.calls(), 0);
+  await f.advance(1); assert.equal(f.calls(), 1);
+  f.controller.stop();
 });
 
 test('default-disabled renewal performs no authentication even after six hours', async () => {

@@ -46,8 +46,15 @@ export async function probeSigner(acidify, { fixture, request = false, fetcher =
         return fetcher(...args);
       });
     if (signed.kind === 'not_required') return { ...report, result: 'SKIPPED_UNSIGNED_COMMAND' };
+    // Round-4 static analysis: the pinned module builds a lazily-initialised
+    // signer context whose fields no bare-dlopen caller fills, so the token and
+    // extra engines have nothing to emit. Reporting the three lengths turns that
+    // into something observable: a non-empty token/extra means some context was
+    // populated after all, and the operator should know before trusting it.
     return { ...report, ok: true, result: 'CONTRACT_PASSED', version_evidence: signed.versionEvidence,
-      signature_bytes: signed.sign.length,
+      signature_bytes: signed.sign.length, token_bytes: signed.token.length, extra_bytes: signed.extra.length,
+      signer_context: signed.token.length || signed.extra.length ? 'UNEXPECTED_TOKEN_OR_EXTRA'
+        : 'NO_CONTEXT_EXPECTED_FOR_PINNED_MODULE',
       note: 'Transport and response schema passed. No QQ login or cryptographic verification was performed.' };
   } catch (error) { return { ...report, result: signerFailureCode(error) }; }
 }

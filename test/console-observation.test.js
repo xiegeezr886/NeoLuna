@@ -60,7 +60,18 @@ test('the observer log still wins when it has a verdict', t => {
   assert.equal(observation(source, now).state, 'offline');
 });
 
-test('mock backends never claim a live session', t => {
-  const { source } = fixture(t);
-  assert.equal(observation({ ...source, backend: 'mock' }, Date.now()).state, 'mock');
+test('a stale snapshot with a matching end record reads as offline, not unknown', t => {
+  const { source, put } = fixture(t);
+  const now = Date.now();
+  const endSeconds = now / 1000 - 300;
+  put('traffic.json', { started_at: now - 3600000 }, endSeconds);
+  put('last-offline.json', { time: Math.floor(endSeconds) }, endSeconds);
+  assert.equal(observation(source, now).state, 'offline');
+});
+
+test('a stale snapshot with no end record stays unknown', t => {
+  const { source, put } = fixture(t);
+  const now = Date.now();
+  put('traffic.json', { started_at: now - 3600000 }, now / 1000 - 300);
+  assert.equal(observation(source, now).state, 'unknown');
 });

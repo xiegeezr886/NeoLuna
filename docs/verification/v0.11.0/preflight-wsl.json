@@ -1,0 +1,166 @@
+{
+  "configuration_valid": true,
+  "backend": "acidify",
+  "network_started": false,
+  "live_login": "NOT_TESTED",
+  "signature_validity": "NOT_TESTED",
+  "scripts_configured": 0,
+  "scripts_executed": false,
+  "checks": [
+    "configuration",
+    "token_presence",
+    "pinned_core",
+    "signing_policy_fingerprint",
+    "command_catalog",
+    "appinfo_parse",
+    "signer_version_declaration",
+    "cancelled_scope_before_construction",
+    "offline_bot_construction",
+    "adapter_methods",
+    "verification_policy",
+    "qr_alert_policy",
+    "identity_consistency",
+    "unsigned_profile_binding"
+  ],
+  "account_safety": {
+    "policy": {
+      "loginMinIntervalMs": 0,
+      "offlineCooldownMs": 0,
+      "maxOfflineCooldownMs": 0,
+      "shortSessionMs": 0,
+      "loginsPerHour": 0,
+      "rpcMinIntervalMs": 0,
+      "mutationMinIntervalMs": 0,
+      "mutationsPerMinute": 0,
+      "duplicateWindowMs": 0,
+      "unknownCooldownMs": 0
+    },
+    "lock_scope": "same_os_user",
+    "state_checked": false,
+    "core_transport_reconnect": "not_controlled",
+    "limits": "off",
+    "note": "The account lock and profile binding are always on. Login and send limits exist only where this policy sets them above zero."
+  },
+  "session_renewal": {
+    "policy": {
+      "enabled": true,
+      "intervalMs": 7200000,
+      "jitterMs": 600000,
+      "timeoutMs": 90000,
+      "drainTimeoutMs": 30000
+    },
+    "scheduling_basis": "credential_issue_time",
+    "live_verified": false
+  },
+  "verification": {
+    "policy": {
+      "enabled": true,
+      "deadlineMs": 180000,
+      "cooldownMs": 1800000,
+      "maxPerDay": 4,
+      "queryIntervalMs": 5000
+    },
+    "live_verified": false,
+    "scope": "answerable_device_challenge",
+    "server_grace_period": "not_observable",
+    "note": "The local deadline is NeoLuna policy, not the server window. Exceeding the daily budget means this route no longer fits the account."
+  },
+  "qr_alert": {
+    "policy": {
+      "open": true,
+      "sound": true,
+      "remindMs": 30000,
+      "console": "http://127.0.0.1:6712"
+    },
+    "live_verified": false,
+    "scope": "operator_desktop",
+    "host_platform": "linux",
+    "note": "A login QR is opened and announced once; a device challenge is opened, announced with its remaining time and reminded about until answered or closed."
+  },
+  "risk_control": {
+    "policy": {
+      "enabled": true,
+      "activeHours": null,
+      "warmupMs": 120000,
+      "sessionMaxMs": 0,
+      "messagesPerHour": 120,
+      "messagesPerPeerPerHour": 20,
+      "jitterMs": 300,
+      "allowSensitive": false
+    },
+    "live_verified": false,
+    "scope": "local_workload_and_surface_rules",
+    "server_side_detection": "not_controlled",
+    "note": "Off unless enabled: with the policy off there is no warm-up, send budget or sensitive-action block."
+  },
+  "read_cache": {
+    "policy": {
+      "enabled": true,
+      "listTtlMs": 120000,
+      "memberListTtlMs": 60000,
+      "profileTtlMs": 300000,
+      "maxEntries": 512
+    },
+    "live_verified": false,
+    "scope": "local_query_coalescing",
+    "server_side_detection": "not_controlled"
+  },
+  "read_budget": {
+    "policy": {
+      "enabled": true,
+      "membersPerMinute": 15,
+      "profilePerMinute": 8,
+      "listsPerMinute": 15
+    },
+    "live_verified": false,
+    "scope": "hard per-family miss ceiling",
+    "server_side_detection": "not_controlled"
+  },
+  "commands": {
+    "policy": {
+      "enabled": true,
+      "statusTrigger": "#nl",
+      "cooldownMs": 0,
+      "swallow": true
+    },
+    "scope": "gateway-builtin",
+    "note": "A matched message is answered locally and is not forwarded to the OneBot application."
+  },
+  "identity": {
+    "device_name": "Monlt11",
+    "guid_prefix": null,
+    "appinfo_platform": "Linux",
+    "appinfo_version": "3.2.35-54395",
+    "declared_client_os": "linux",
+    "worker_host": "linux",
+    "platform_consistent": true,
+    "note": "QQ records the device name, the client it claims to be, and the OS that produced the connection. Consistency between them is not something a local switch can fake."
+  },
+  "platform_consistency": {
+    "declared": "linux",
+    "worker_host": "linux",
+    "consistent": true,
+    "allow_foreign_platform": false,
+    "blocking": false
+  },
+  "transport_platform": {
+    "declared": "linux",
+    "worker_host": "linux",
+    "tcp_fingerprint_source": "os_running_the_worker",
+    "protocol_bytes_vary_by_host": false
+  },
+  "signing_policy": {
+    "core_version": "1.7.3",
+    "source_commit": "20b7f21d5854cb7fd56c2a0bbc14a2cdd0219f61",
+    "platform": "linux",
+    "protected_commands": 94,
+    "known_required_commands": 432,
+    "unsigned_profile": "linux-54395-basic",
+    "explicit_unsigned_commands": 0,
+    "profile_unsigned_commands": 9,
+    "effective_unsigned_commands": 9,
+    "unknown_command_behavior": "SIGNATURE_REQUIRED"
+  },
+  "protocol_version": "3.2.35-54395",
+  "note": "Configuration and API checks do not prove signer availability, signature validity, or QQ compatibility."
+}

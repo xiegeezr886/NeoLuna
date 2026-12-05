@@ -78,7 +78,7 @@
 | 下线诊断 | `pnpm report` | 汇总下线分类、在线时长、传输计数与本次会话的风险计数 | 无 |
 | 证据快照 | 自动 | 每次下线把 `risk` 计数写入 `last-offline.json`，`session-health.json` 同步 | 无 |
 
-配置缺失时 `loadConfig` 自动启用上述保守默认值（`enabled: true`，`activeHours` 为 `null`，即暂不限制时段）。要限制时段，显式配置 `activeHours`；它按协议 Worker 所在系统的本地时区计算，部署在 UTC 容器里时需要换算。改成 `enabled: false` 会整体关闭这一层，只保留 `acidify.safety` 的旧保护。
+**2026-12-05 起这一层默认关闭**：配置缺失时 `loadConfig` 不再自动启用它（`enabled: false`），`acidify.safety` 的各项额度也默认为 `0`，见[个人号接入路线与稳定性调整](personal-account-stability.md)。上表描述的是显式开启后的策略。要使用它，写 `"risk": { "enabled": true }`；要限制时段，再显式配置 `activeHours`，它按协议 Worker 所在系统的本地时区计算，部署在 UTC 容器里时需要换算。
 
 风险等级划分：
 

@@ -1,0 +1,50 @@
+[package]
+name = "neoluna-desktop"
+version = "0.12.0"
+description = "NeoLuna desktop console: the local web console in a window, a system tray and the QR window"
+edition = "2024"
+rust-version = "1.94"
+license = "GPL-3.0-only"
+publish = false
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+tauri-build = { version = "2.4.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.8.5", features = ["tray-icon", "unstable"] }
+tauri-plugin-single-instance = "2.3.4"
+tauri-plugin-opener = "2.5.0"
+tauri-plugin-log = "2"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+log = "0.4"
+base64 = "0.22"
+tokio = { version = "1.47.1", features = ["time"] }
+sys-locale = "0.3"
+
+# The QR bell plays the gateway's wave files; no new crate, Tauri already has this one.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Media_Audio"] }
+
+[features]
+# by default Tauri runs in production mode
+# when `tauri dev` runs it is executed with `cargo run --no-default-features` if `devPath` is an URL
+default = ["custom-protocol"]
+# this feature is used for production builds where `devPath` points to the filesystem
+# DO NOT remove this
+custom-protocol = ["tauri/custom-protocol"]
+
+# Build scripts run for a moment and do almost nothing, so they are built like
+# debug code: unoptimised, with debug information. It builds faster, and on
+# this machine the security software took away the stripped build script of
+# tauri-runtime v2.13.0 within minutes of its being linked (2026-12-05), which
+# stopped every release build; the same script with debug information is left
+# alone.
+[profile.release.build-override]
+opt-level = 0
+debug = 2
+debug-assertions = true
+overflow-checks = true

@@ -27,7 +27,7 @@ flowchart LR
 | 接口 | VM `127.0.0.1:8080`，经 SSH 转发为宿主 `127.0.0.1:18081` |
 | 协议 | `legacy`；签名服务按 `module.json` 选构建，目前支持 `3.2.19-39038` 与 `3.2.35-54395` |
 
-VM 无宿主共享目录。systemd 设置 `NoNewPrivileges`、只读系统目录、隔离临时目录和设备、512 MB 内存限制，并将服务网络限制为 localhost。VM 本身仍有 NAT 网络用于包管理，不是整台 VM 断网。SSH 仅密钥认证，后续连接严格匹配已保存主机密钥。
+VM 无宿主共享目录。systemd 设置 `NoNewPrivileges`、只读系统目录、隔离临时目录和设备、512 MB 内存限制，并将服务网络限制为 localhost。VM 本身仍有 NAT 网络用于包管理，不是整台 VM 断网。这个 NAT 是 QEMU 的用户态网络：虚拟机发出的 TCP 在 QEMU 内被终结，再由 Windows 宿主的协议栈重新发起，所以把协议进程搬进这台 VM 并不会改变 QQ 看到的 TCP 指纹（[技术路线 v5](risk-control-route-v5.md) §4）。SSH 仅密钥认证，后续连接严格匹配已保存主机密钥。
 
 HTTP 接口和 health 均需 Bearer token。加载前校验三个原生文件硬编码 SHA-256、版本以及函数偏移所在可执行段；签名调用有 4 秒 OS alarm。崩溃或超时不会生成伪造成功结果，服务配置 `Restart=no`。
 
@@ -128,5 +128,21 @@ node scripts/check-local-signer.js --sample
 ## 验证边界
 
 已实测本地原生签名、鉴权、冷启动和 QQ 二维码返回。诊断输出的 `qq_login=NOT_STARTED` 仅表示该诊断命令本身不登录 QQ。`signature_validity=NOT_VERIFIED_WITH_QQ` 保留；32 字节签名或二维码都不能证明所有命令被 QQ 接受。
+
+### 签名响应里的三个长度
+
+`probe-signer.js --request` 的 `CONTRACT_PASSED` 现在带三个字节数：`signature_bytes`、`token_bytes`、`extra_bytes`，以及一个 `signer_context` 判读。
+
+依据是第四轮静态分析：固定模块的 token 引擎读的是两个惰性单例的字段（`+0x60`、`+0x70/+0x90/+0xb0/+0xc0/+0xf8`），构造时只建空结构。裸 `dlopen` 加载模块、直接调用签名入口的进程里没有填充者，所以 **`token` 与 `extra` 为空是结构性的，不是签名器故障，也不是配置错误**。同一轮还查明入口里的调用方自检把三态写进 `.data`（初值 `0xFFFFFFFF`，`dladdr` 失败或 `dli_fname` 为空时不写）：本地签名器的调用者不在 `wrapper.node` 内，因此落 `1`。
+
+于是：
+
+| 输出 | 含义 |
+| --- | --- |
+| `signature_bytes: 48` | 固定构建的签名字节数 |
+| `token_bytes: 0`、`extra_bytes: 0`、`signer_context: NO_CONTEXT_EXPECTED_FOR_PINNED_MODULE` | 与静态结论一致，正常 |
+| `token_bytes` 或 `extra_bytes` 非 0、`signer_context: UNEXPECTED_TOKEN_OR_EXTRA` | 有东西填上了签名上下文；在信任它之前先查清是谁填的、填了什么 |
+
+报告只记录长度，不记录 token/extra 的内容。证据与偏移见[第四轮静态分析的落点](round4-conformance.md) §1 第 6 条。
 
 登录和业务功能状态见 [真实测试说明](live-testing.md)。闭源组件没有做完整行为审计；哈希只证明与指定发行包字节一致。

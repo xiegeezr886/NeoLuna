@@ -3,7 +3,9 @@ import { isObject, safeNumber } from './util.js';
 // A gateway-level diagnostic the operator can type in QQ without touching the
 // application behind it. Deliberately narrow: the whole message must be exactly
 // the trigger, so ordinary chat that happens to contain it is never swallowed.
-export const commandDefaults = Object.freeze({ enabled: true, statusTrigger: '#nl', cooldownMs: 5000, swallow: true });
+// A per-conversation reply cooldown exists only when configured (default 0):
+// like every other local send restriction, it was switched off on 2026-12-05.
+export const commandDefaults = Object.freeze({ enabled: true, statusTrigger: '#nl', cooldownMs: 0, swallow: true });
 
 export function commandPolicy(input = {}) {
   if (!isObject(input) || Object.keys(input).some(key => !Object.hasOwn(commandDefaults, key)))

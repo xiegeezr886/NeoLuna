@@ -1,0 +1,87 @@
+# 桌面控制台 · 验证记录（2026-12-05）
+
+产物
+  desktop/src-tauri/target/release/neoluna-desktop.exe
+  10,857,984 字节，2026-12-05 15:40:29 构建
+  SHA-256 25c51075b3b2f684223148348c58d5113de8a5914f395984e9919f9c3da90d91
+  工具链：Rust 1.100.1（项目内）、tauri 2.13.0、Node 24、pnpm 10.34.9、Windows 11 + WebView2
+
+cargo test（desktop/src-tauri）
+  test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
+
+pnpm check:desktop（发布版 exe）
+  Selftest against C:\Users\<you>\Documents\NeoLuna\desktop\src-tauri\target\release\neoluna-desktop.exe on port 58842
+  ok   close_puts_the_window_in_the_tray (21 ms)
+  ok   console_embedded (100 ms)
+  ok   embedded_console_cannot_call_the_shell (2601 ms)
+  ok   new_qr_reopens_and_a_login_is_reported_confirmed (6225 ms)
+  ok   own_page_can_call_the_shell (3602 ms)
+  ok   qr_window_opens_on_top (603 ms)
+  ok   starts_a_console_server_of_its_own (5418 ms)
+  ok   unanswered_qr_is_reported_expired_and_the_window_closes (8028 ms)
+  ok   window_returns_from_the_tray (86 ms)
+  page GET / 200 site=none mode=navigate origin=-; assets 200//
+  ok   console page loaded in the embedded window
+  Desktop selftest passed.
+
+node scripts/desktop-selftest.mjs --exe desktop/src-tauri/target/debug/neoluna-desktop.exe（调试版 exe）
+  Selftest against C:\Users\<you>\Documents\NeoLuna\desktop\src-tauri\target\debug\neoluna-desktop.exe on port 57974
+  ok   close_puts_the_window_in_the_tray (32 ms)
+  ok   console_embedded (100 ms)
+  ok   embedded_console_cannot_call_the_shell (2602 ms)
+  ok   new_qr_reopens_and_a_login_is_reported_confirmed (6124 ms)
+  ok   own_page_can_call_the_shell (3705 ms)
+  ok   qr_window_opens_on_top (604 ms)
+  ok   starts_a_console_server_of_its_own (5415 ms)
+  ok   unanswered_qr_is_reported_expired_and_the_window_closes (8036 ms)
+  ok   window_returns_from_the_tray (89 ms)
+  page GET / 200 site=none mode=navigate origin=-; assets 200//
+  ok   console page loaded in the embedded window
+  Desktop selftest passed.
+
+pnpm test（仓库根目录）
+  ℹ tests 311
+  ℹ pass 311
+  ℹ fail 0
+  ℹ cancelled 0
+  ℹ skipped 0
+
+实机运行（发布版 exe，对着真实的控制台服务）
+  当时的运行方式：网关和控制台服务在 WSL2 里，由 wslrelay.exe 转到 Windows 的 127.0.0.1:6712。
+  桌面端启动后没有启动任何进程（6712 端口上始终是 PID 9012 的 wslrelay.exe），只是连了上去。
+  主窗口：1792x1196（150% 缩放，连边框；页面 1180x760），内容是真实的网页控制台总览页。
+  GET /api/desktop（桌面端运行期间）        {"listening":true}
+  点关闭（WM_CLOSE）                         窗口消失，进程仍在；/api/desktop 仍是 {"listening":true}
+  再启动一次                                 没有第二个进程，窗口回到原位（1792x1196 at 190,190）
+  最小化（SC_MINIMIZE）                      窗口收进托盘
+  结束进程后                                 6712 仍由 PID 9012 持有；data/desktop/logs/ 里只有 desktop.log
+  两次启动之间窗口尺寸不变：window.json 记页面大小 1770x1140、边框位置 190,190
+
+  data/desktop/logs/desktop.log
+    [2026-12-05][15:44:49][INFO][neoluna_desktop::shell] NeoLuna desktop 0.12.0 (started), port 6712, home C:\Users\<you>\Documents\NeoLuna, files in C:\Users\<you>\Documents\NeoLuna\data\desktop
+    [2026-12-05][15:44:49][INFO][neoluna_desktop::shell] Connecting -> Up
+
+二维码窗口与铃声（一次性夹具：合成二维码 264 像素 + 带截止时间的会话快照）
+  窗口置顶、无边框、居中：显示二维码与“设备确认：请立即用手机 QQ 扫码 / 剩余 142 秒”；
+  二维码文件移除后显示“已扫码，正在确认…”“请在手机上完成确认”；4 秒后“二维码已失效”，2.5 秒后关闭。
+  夹具的 data/desktop/logs/desktop.log（停留 33 秒的那一次）：
+    [15:38:06] a QR is waiting (device check): showing the QR window
+    [15:38:36] the device confirmation is still waiting: ringing again
+  没有“the bell for the QR could not be played”，即系统音效播放调用成功。
+  最终版的同一段日志：
+    a QR is waiting (device check): showing the QR window
+    the QR is gone: checking whether the gateway came online
+    the QR expired without a login
+
+网关一侧（test/qr-alert.test.js）
+  桌面控制台在听时：网关不运行任何命令（窗口和三次铃声都不运行），提醒时也不响；日志里的倒计时照旧。
+  其它回答（false、异常、无返回值）：先开自己的窗口，再响 1 声。
+
+当时的实况（控制台服务 /api/overview，网关日志 dist/live.log）
+  WSL2 里的网关约 13:11 启动并上线（Backend state: online），13:14:06 记下续期计划，14:30:41 会话续期成功，
+  14:38:33 KICKED_SESSION_EXPIRED，此后观测离线；累计收信 18，待投递 13；没有二维码在等。
+  桌面控制台对网关只发过只读请求（/api/qr、/api/desktop、/api/overview），不参与协议侧；被踢的原因不在本记录的范围内。
+
+没有验证的
+  真实的登录二维码或设备确认二维码还没有在桌面端的窗口里出现过（网关被踢后没有再登录）。
+  NSIS 安装包、签名、Windows 以外的平台。

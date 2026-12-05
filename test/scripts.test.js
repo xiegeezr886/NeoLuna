@@ -1,3 +1,4 @@
+import { configuration } from './fixtures/acidify-config.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, existsSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { temporary } from './helpers.js';
 import { ScriptActions } from '../src/scripts.js';
 import { Store } from '../src/store.js';
 import { Actions } from '../src/actions.js';
-import { MockBackend } from '../src/backends/mock.js';
+import { MockBackend } from './fixtures/mock-backend.js';
 import { loadConfig } from '../src/config.js';
 import { preflight } from '../src/preflight.js';
 
@@ -54,10 +55,9 @@ test('a script returning before its side effect completes cannot report success'
 });
 
 test('configuration preflight checks script paths without importing or executing them', async t => {
-  const directory = temporary(t), path = join(directory, 'script.mjs'), marker = join(directory, 'executed.txt');
+  const { dir: directory, path: config, c } = configuration(t), path = join(directory, 'script.mjs'), marker = join(directory, 'executed.txt');
   writeFileSync(path, `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'must not run'); export const actions = {};`);
-  const config = join(directory, 'config.json');
-  writeFileSync(config, JSON.stringify({ backend: 'mock', account: '1', scripts: ['script.mjs'], reverseWs: { url: 'ws://127.0.0.1:1/', token: 'test' } }));
-  const report = await preflight(loadConfig(config));
+  writeFileSync(config, JSON.stringify({ ...c, scripts: ['script.mjs'] }));
+  const report = await preflight(loadConfig(config, true));
   assert.equal(report.scripts_configured, 1); assert.equal(report.scripts_executed, false); assert.equal(existsSync(marker), false);
 });

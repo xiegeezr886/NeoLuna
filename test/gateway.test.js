@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { WebSocketServer } from 'ws';
 import { Gateway } from '../src/gateway.js';
 import { Store } from '../src/store.js';
-import { MockBackend } from '../src/backends/mock.js';
+import { MockBackend } from './fixtures/mock-backend.js';
 import { until } from './helpers.js';
 
 test('real reverse WS: headers, full path, lifecycle, echo, events, heartbeat and reconnect', { timeout: 15000 }, async () => {
@@ -38,7 +38,7 @@ test('real reverse WS: headers, full path, lifecycle, echo, events, heartbeat an
     await until(() => packets.some(x => x.post_type === 'message'));
     const incoming = packets.find(x => x.post_type === 'message');
     assert.equal(incoming.message[0].data.text, 'incoming & [literal]');
-    assert.equal(incoming.neoluna.simulated, true);
+    assert.equal(incoming.neoluna, undefined);
     await until(() => packets.some(x => x.meta_event_type === 'heartbeat'));
     assert.equal(packets.find(x => x.meta_event_type === 'heartbeat').status.online, false);
     ws.terminate();

@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { AccountSafety, safetyPolicy, safetyDefaults } from '../src/account-safety.js';
+import { AccountSafety, safetyPolicy, safetyDefaults, safetyLimits } from '../src/account-safety.js';
 import { temporary } from './helpers.js';
 
-function fixture(t, policy = {}) {
+// The limit tests opt into the former limits; the defaults themselves are all off.
+function fixture(t, policy = safetyLimits) {
   const resources = [];
   t.after(() => { for (const resource of resources.reverse()) resource.close(); });
   const root = temporary(t), profile = join(root, 'profile'); mkdirSync(profile);
@@ -29,7 +30,7 @@ test('login budget survives restart; rejected attempts do not extend the deadlin
   safety.beginLogin(profile, { version: 'test' }); safety.close();
   const next = open();
   assert.throws(() => next.beginLogin(profile, { version: 'test' }), { code: 'LOGIN_COOLDOWN' });
-  advance(safetyDefaults.loginMinIntervalMs);
+  advance(safetyLimits.loginMinIntervalMs);
   next.beginLogin(profile, { version: 'test' });
 });
 
@@ -45,16 +46,16 @@ test('same account cannot silently switch directories or protocol identity', t =
 test('offline cooldown persists across restarts and policy reductions', t => {
   const { safety, profile, open, advance } = fixture(t);
   safety.beginLogin(profile, {}); safety.recordOffline('KICKED_SESSION_EXPIRED'); safety.close();
-  const next = open({ policy: { offlineCooldownMs: 0 } });
-  advance(safetyDefaults.loginMinIntervalMs);
+  const next = open({ policy: { ...safetyLimits, offlineCooldownMs: 0 } });
+  advance(safetyLimits.loginMinIntervalMs);
   assert.throws(() => next.beginLogin(profile, {}), { code: 'LOGIN_COOLDOWN' });
   assert.equal(next.status().last_offline_category, 'KICKED_SESSION_EXPIRED');
-  advance(safetyDefaults.offlineCooldownMs);
+  advance(safetyLimits.offlineCooldownMs);
   next.beginLogin(profile, {});
 });
 
 test('read frequency, mutation intervals and rolling budgets are enforced separately', t => {
-  const { safety, advance } = fixture(t, { mutationsPerMinute: 2 });
+  const { safety, advance } = fixture(t, { ...safetyLimits, mutationsPerMinute: 2 });
   safety.takeRpc('friends', []);
   assert.throws(() => safety.takeRpc('groups', []), { code: 'LOCAL_RATE_LIMIT' });
   advance(500); safety.takeRpc('send', ['private', '2', ['a']]);
@@ -66,7 +67,7 @@ test('read frequency, mutation intervals and rolling budgets are enforced separa
 });
 
 test('duplicate sends and unknown-outcome cooldown survive a process restart', t => {
-  const { safety, open, advance } = fixture(t, { rpcMinIntervalMs: 0, mutationMinIntervalMs: 0 });
+  const { safety, open, advance } = fixture(t, { ...safetyLimits, rpcMinIntervalMs: 0, mutationMinIntervalMs: 0 });
   const args = ['private', '2', [{ type: 'text', data: { text: 'same' } }]];
   safety.takeRpc('send', args); safety.recordUnknown(); safety.close();
   const next = open();
@@ -80,7 +81,7 @@ test('duplicate sends and unknown-outcome cooldown survive a process restart', t
 
 test('repeated kicks double the offline backoff within one day and are capped', t => {
   const { safety, open, advance, now } = fixture(t);
-  const base = safetyDefaults.offlineCooldownMs, cap = safetyDefaults.maxOfflineCooldownMs;
+  const base = safetyLimits.offlineCooldownMs, cap = safetyLimits.maxOfflineCooldownMs;
   for (const [index, cooldown] of [base, base * 2, base * 4, base * 8, cap, cap].entries()) {
     const at = now();
     safety.recordOffline('KICKED_SESSION_EXPIRED');
@@ -98,11 +99,26 @@ test('repeated kicks double the offline backoff within one day and are capped', 
   assert.equal(restarted.status().offline_not_before, now() + base);
 });
 
-test('policy validation rejects typos, zero budgets and excessive values', () => {
+test('policy validation rejects typos and excessive values; zero is the off default', () => {
   assert.deepEqual(safetyPolicy(), safetyDefaults);
-  for (const policy of [null, { unknown: 1 }, { mutationsPerMinute: 0 }, { rpcMinIntervalMs: -1 }, { offlineCooldownMs: 86400001 },
-    { offlineCooldownMs: 3600000, maxOfflineCooldownMs: 1800000 }, { maxOfflineCooldownMs: 0 }])
+  assert.deepEqual(safetyDefaults, Object.fromEntries(Object.keys(safetyLimits).map(key => [key, 0])));
+  assert.equal(safetyPolicy({ mutationsPerMinute: 0 }).mutationsPerMinute, 0);
+  for (const policy of [null, { unknown: 1 }, { rpcMinIntervalMs: -1 }, { offlineCooldownMs: 86400001 },
+    { offlineCooldownMs: 3600000, maxOfflineCooldownMs: 1800000 }, { mutationsPerMinute: -1 }])
     assert.throws(() => safetyPolicy(policy));
+});
+
+test('nothing restricts login or sends unless a limit is configured', t => {
+  const { safety, profile, now } = fixture(t, {});
+  for (let i = 0; i < 6; i++) { safety.beginLogin(profile, {}); safety.recordOffline('KICKED_SESSION_EXPIRED', { onlineMs: 60000 }); }
+  safety.beginLogin(profile, {}); // neither a kick nor a short session delays the next login
+  const status = safety.status();
+  assert.equal(status.offline_count_24h, 6); assert.equal(status.logins_last_hour, 7);
+  assert.equal(status.short_session_kicks, 0); assert.equal(status.last_offline_category, 'KICKED_SESSION_EXPIRED');
+  assert.ok(status.login_not_before <= now(), 'the bookkeeping still runs; it just never blocks');
+  const text = ['private', '2', [{ type: 'text', data: { text: 'same' } }]];
+  for (let i = 0; i < 50; i++) safety.takeRpc('send', text); // no interval, no per-minute budget
+  safety.recordUnknown(); safety.takeRpc('send', text); safety.takeRpc('send', text); safety.takeRpc('friends', []);
 });
 
 test('a session cut short is treated as a refusal and jumps straight to the ceiling', t => {

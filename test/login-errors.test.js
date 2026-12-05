@@ -4,12 +4,29 @@ import * as core from '@acidify/core';
 import { loginFailure, offlineReason, renewalFailure } from '../src/backends/login-errors.js';
 
 test('offline reasons map to categories; the server text is returned separately for the account data directory only', () => {
-  const cases = [['下线通知: 你的账号已在其他设备登录', 'KICKED_OTHER_DEVICE'], ['提示: 账号存在异常，请重新登录', 'KICKED_RISK_CONTROL'],
-    ['请在手机完成安全验证或设备确认', 'KICKED_VERIFICATION_REQUIRED'],
-    ['下线通知: 当前登录已失效，请重新登录', 'KICKED_SESSION_EXPIRED'], ['private reason', 'KICKED_REASON_UNCLASSIFIED']];
-  for (const [reason, category] of cases) assert.deepEqual(offlineReason(reason), { text: reason, category });
-  assert.deepEqual(offlineReason({ toString: () => 'private' }), { text: '', category: 'KICKED_REASON_UNCLASSIFIED' });
+  const cases = [
+    ['下线通知: 你的账号已在其他设备登录', 'KICKED_OTHER_DEVICE', { push: { title: '下线通知', tips: '你的账号已在其他设备登录' } }],
+    ['提示: 账号存在异常，请重新登录', 'KICKED_RISK_CONTROL', { push: { title: '提示', tips: '账号存在异常，请重新登录' } }],
+    ['请在手机完成安全验证或设备确认', 'KICKED_VERIFICATION_REQUIRED', {}],
+    ['下线通知: 当前登录已失效，请重新登录', 'KICKED_SESSION_EXPIRED', { push: { title: '下线通知', tips: '当前登录已失效，请重新登录' } }],
+    ['private reason', 'KICKED_REASON_UNCLASSIFIED', {}]
+  ];
+  for (const [reason, category, extra] of cases) assert.deepEqual(offlineReason(reason), { text: reason, category, ...extra });
+  assert.deepEqual(offlineReason({ toString: () => 'private' }), { text: '', category: 'KICKED_NO_TEXT' });
   assert.equal(offlineReason('x'.repeat(1000)).text.length, 512);
+});
+
+// KickNTResponse carries tips_title (f4) and tips_content (f3) and nothing else:
+// no timestamp, no code. SnowLuma's parser reads exactly those two fields, so an
+// empty push is a wire-format property, not a classification gap.
+test('an empty push and a heartbeat rejection are named instead of left unclassified', () => {
+  assert.deepEqual(offlineReason(''), { text: '', category: 'KICKED_NO_TEXT' });
+  assert.deepEqual(offlineReason('   '), { text: '   ', category: 'KICKED_NO_TEXT' });
+  // Real captures from 2026-12-03: the core joins two empty fields into ": ".
+  assert.deepEqual(offlineReason(': '), { text: ': ', category: 'KICKED_NO_TEXT' });
+  assert.deepEqual(offlineReason(' :  '), { text: ' :  ', category: 'KICKED_NO_TEXT' });
+  assert.deepEqual(offlineReason('心跳包返回错误码 -100'), { text: '心跳包返回错误码 -100', category: 'KICKED_HEARTBEAT_REJECTED', server_code: -100 });
+  assert.deepEqual(offlineReason('你已离线: '), { text: '你已离线: ', category: 'KICKED_REASON_UNCLASSIFIED', push: { title: '你已离线', tips: '' } });
 });
 
 test('login failures classify exact pinned QR errors without forwarding arbitrary text', () => {

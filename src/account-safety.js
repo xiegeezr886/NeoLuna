@@ -7,23 +7,29 @@ import { InstanceLock } from './instance-lock.js';
 import { ApiError, isObject, safeNumber } from './util.js';
 import { operations } from './operations.js';
 
-// These are local workload limits, not QQ's unpublished risk-control thresholds.
-export const safetyDefaults = Object.freeze({
+// Opt-in limits, listed so a cautious operator can turn the former set back on
+// (`acidify.safety` in a config, or `policy: safetyLimits` in code). None is
+// active by default: on 2026-12-05 the operator removed every local login and
+// send restriction, so the account stands or falls with the server's judgement.
+export const safetyLimits = Object.freeze({
   loginMinIntervalMs: 300000, offlineCooldownMs: 1800000, maxOfflineCooldownMs: 21600000,
   // A session that dies before it ever got going was refused, not expired. Five
   // logins in three hours on 2026-12-03 turned a 110-minute session into a
-  // 3-minute one; both limits below exist to stop that spiral.
+  // 3-minute one; both limits exist to stop that spiral.
   shortSessionMs: 600000, loginsPerHour: 2,
   rpcMinIntervalMs: 500, mutationMinIntervalMs: 3000,
   mutationsPerMinute: 10, duplicateWindowMs: 60000, unknownCooldownMs: 60000
 });
+// Zero means off. What stays active without any limit does not restrict the
+// account: the lock, the profile binding and the bookkeeping `pnpm report` reads.
+export const safetyDefaults = Object.freeze(Object.fromEntries(Object.keys(safetyLimits).map(key => [key, 0])));
 
 export function safetyPolicy(input = {}) {
   if (!isObject(input) || Object.keys(input).some(key => !Object.hasOwn(safetyDefaults, key)))
     throw new Error('acidify.safety contains an unknown option or is not an object');
   const policy = { ...safetyDefaults, ...input };
   for (const key of Object.keys(policy)) {
-    policy[key] = safeNumber(policy[key], `safety.${key}`, key === 'mutationsPerMinute' ? 1 : 0);
+    policy[key] = safeNumber(policy[key], `safety.${key}`);
     if (policy[key] > (key === 'mutationsPerMinute' ? 120 : 86400000)) throw new Error(`safety.${key} is too large`);
   }
   if (policy.maxOfflineCooldownMs < policy.offlineCooldownMs)
@@ -105,7 +111,7 @@ export class AccountSafety {
     if (time < (s.rpcNotBefore ?? 0) || (mutates && time < (s.mutationNotBefore ?? 0)))
       throw new ApiError(1429, 'Local operation frequency limit reached; request was not sent', 'LOCAL_RATE_LIMIT');
     const recent = (s.mutations ?? []).filter(at => at > time - 60000);
-    if (mutates && recent.length >= p.mutationsPerMinute)
+    if (mutates && p.mutationsPerMinute > 0 && recent.length >= p.mutationsPerMinute)
       throw new ApiError(1429, 'Local mutation budget exhausted; request was not sent', 'LOCAL_RATE_LIMIT');
     const duplicates = (s.duplicates ?? []).filter(entry => entry.expires > time);
     // Only message sends are deduplicated. Identical management calls may be

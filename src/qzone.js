@@ -1,4 +1,4 @@
-import { ApiError, isObject, safeNumber } from './util.js';
+import { ApiError, BROWSER_UA, isObject, safeNumber } from './util.js';
 import { uncertainEffect } from './operations.js';
 
 const unwrap = text => {
@@ -36,16 +36,26 @@ export class Qzone {
       return { token: String(gtk(pskey)), cookie: `p_uin=o${this.account}; uin=${this.account}; p_skey=${pskey}; skey=${skey}` };
     } catch { throw new ApiError(1503, 'Independent Qzone session keys are unavailable', 'QZONE_AUTH_UNAVAILABLE'); }
   }
-  async request(path, method, params, auth, origin = 'https://h5.qzone.qq.com') {
+  // A browser posts to Qzone from user.qzone.qq.com with its own cookies and a
+  // same-origin fetch. Sending the same headers is what makes this request look
+  // like the desktop flow people actually use; the H5 gateway (h5.qzone.qq.com,
+  // mobile WebView shape) becomes the fallback instead of the default.
+  async request(path, method, params, auth, origin = 'https://user.qzone.qq.com') {
     const url = new URL(`${origin}/proxy/domain/${path}`);
     url.searchParams.set('g_tk', auth.token);
     const form = new URLSearchParams(params);
     if (method === 'GET') for (const [k, v] of form) url.searchParams.set(k, v);
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const headers = {
+      'User-Agent': BROWSER_UA,
+      Accept: '*/*', 'Accept-Language': 'zh-CN,zh;q=0.9',
+      'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty',
+      Origin: origin, Cookie: auth.cookie, Referer: `https://user.qzone.qq.com/${this.account}`,
+      ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {})
+    };
     let reader;
     try {
-      const response = await this.fetcher(url, { method, redirect: 'error', signal: controller.signal,
-        headers: { Cookie: auth.cookie, Referer: `https://user.qzone.qq.com/${this.account}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      const response = await this.fetcher(url, { method, redirect: 'error', signal: controller.signal, headers,
         ...(method === 'POST' ? { body: form.toString() } : {}) });
       if (!response.ok || !response.body) throw new QzoneFailure('http', [response.status]);
       reader = response.body.getReader(); let length = 0; const chunks = [];
@@ -72,11 +82,12 @@ export class Qzone {
         let r;
         try { r = await this.request(`${base}emotion_cgi_msglist_v6`, 'GET', query, auth); }
         catch (legacy) {
-          // The h5 gateway answers -10000 ("too many users") on its taotao.qzone.qq.com route;
-          // the user.qzone.qq.com gateway fronts taotao.qq.com and is not limited that way.
+          // user.qzone.qq.com fronts taotao.qzone.qq.com; if that route answers
+          // -10000 ("too many users"), fall back once to the h5 gateway, which
+          // fronts taotao.qq.com.
           if (!(legacy instanceof QzoneFailure && legacy.stage === 'code' && legacy.numbers[0] === -10000)) throw legacy;
-          try { r = await this.request('taotao.qq.com/cgi-bin/emotion_cgi_msglist_v6', 'GET', query, auth, 'https://user.qzone.qq.com'); }
-          catch (fallback) { throw Object.assign(new Error('both routes failed'), { routes: [routed('legacy', legacy), routed('user', fallback)] }); }
+          try { r = await this.request('taotao.qq.com/cgi-bin/emotion_cgi_msglist_v6', 'GET', query, auth, 'https://h5.qzone.qq.com'); }
+          catch (fallback) { throw Object.assign(new Error('both routes failed'), { routes: [routed('user', legacy), routed('h5', fallback)] }); }
         }
         if (!Array.isArray(r.msglist)) throw new QzoneFailure('shape');
         return { total: safeNumber(r.total), msglist: r.msglist.map(x => {

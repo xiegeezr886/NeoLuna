@@ -19,6 +19,8 @@ export class Store {
       id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id <= 2147483647),
       account TEXT NOT NULL, source_key TEXT NOT NULL, body TEXT NOT NULL,
       UNIQUE(account, source_key));
+      CREATE INDEX IF NOT EXISTS messages_conversation_sequence ON messages(account, json_extract(body,'$.scene'),
+        CAST(json_extract(body,'$.peer') AS TEXT), CAST(json_extract(body,'$.sequence') AS TEXT));
       CREATE TABLE IF NOT EXISTS outbox (
         id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL,
         event_key TEXT NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0,
@@ -118,10 +120,14 @@ export class Store {
     if (result.changes !== 1) throw new ApiError(1409, 'Request was already handled or its outcome is unknown', 'REQUEST_NOT_PENDING');
   }
   finishRequest(flag, state) { this.db.prepare('UPDATE requests SET state=? WHERE account=? AND flag=?').run(state, this.account, flag); }
-  findMessage(scene, peer, sequence, sender) {
-    const rows = this.db.prepare(`SELECT id,body FROM messages WHERE account=? AND json_extract(body,'$.scene')=?
-      AND CAST(json_extract(body,'$.peer') AS TEXT)=? AND CAST(json_extract(body,'$.sequence') AS TEXT)=?`).all(this.account, scene, peer, sequence)
-      .filter(row => sender === undefined || JSON.parse(row.body).sender === sender);
+  findMessage(scene, peer, sequence, sender, time) {
+    if (sender !== undefined && time !== undefined) {
+      const key = this.sourceKey({ scene, peer, sequence, sender, time });
+      return this.db.prepare('SELECT id FROM messages WHERE account=? AND source_key=?').get(this.account, key)?.id ?? null;
+    }
+    const rows = this.db.prepare(`SELECT id FROM messages WHERE account=? AND json_extract(body,'$.scene')=?
+      AND CAST(json_extract(body,'$.peer') AS TEXT)=? AND CAST(json_extract(body,'$.sequence') AS TEXT)=?
+      AND (? IS NULL OR json_extract(body,'$.sender')=?) LIMIT 2`).all(this.account, scene, peer, sequence, sender ?? null, sender ?? null);
     return rows.length === 1 ? rows[0].id : null;
   }
   close() { this.db.close(); }

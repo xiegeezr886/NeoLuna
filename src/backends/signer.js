@@ -1,6 +1,6 @@
 import { writeSync } from 'node:fs';
 import { safeNumber, isObject } from '../util.js';
-import { isProtectedCommand, validCommand } from './signing-policy.js';
+import { isProtectedCommand, signatureRequired, validCommand } from './signing-policy.js';
 import { SignerError, signerFailureCode, isSignerFailureCode } from './signer-errors.js';
 
 function hex(value, nonEmpty = false) {
@@ -18,7 +18,7 @@ export async function requestSignature(config, context, cmd, seq, src, fetcher =
       !(src instanceof Int8Array || src instanceof Uint8Array) || src.byteLength > 1048576 ||
       !Number.isInteger(config.timeoutMs) || config.timeoutMs < 1 || config.timeoutMs > 60000)
       throw new Error();
-    if (config.unsignedCommands.includes(cmd) && !isProtectedCommand(cmd, config.policyPlatform)) return { kind: 'not_required' };
+    if (!signatureRequired(cmd, config)) return { kind: 'not_required' };
     body = v2 ? { command: cmd, seq, body: Buffer.from(src).toString('hex'),
       uin: safeNumber(context.uin, 'signer account', 1), guid: context.guid, qua: config.qua } :
       { cmd, seq, src: Buffer.from(src).toString('hex') };

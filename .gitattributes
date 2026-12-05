@@ -1,3 +1,7 @@
 * text=auto eol=lf
 # The source-provenance tests hash the exact upstream bytes.
 /test/fixtures/acidify-source/** -text
+
+# WSL 安装脚本：.ps1 需要 UTF-8 BOM，.sh 需要 LF。
+/scripts/wsl/*.ps1 -text
+/scripts/wsl/*.sh text eol=lf

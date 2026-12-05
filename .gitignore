@@ -23,3 +23,10 @@ id_ed25519*
 login-qr*.png
 .env.*
 promo/
+
+# 本机临时抓取物：浏览器配置目录（含 Cookie）、会话导出与访问码
+_zcode/
+_extract.py
+zcode_share.json
+
+dist/

@@ -1,5 +1,9 @@
 # 技术路线重构：把 QQ 会话交还给官方客户端
 
+> **已被 [技术路线 v3](risk-control-route-v3.md) 取代结论部分。** 本文的实测证据（110/3/36 分钟、4h20m 存活、OIDB 扇出封号样本）仍然成立；被推翻的是"验证要求不可应答"这个前提——固定核心本来就能把 `unusualSig` 变成二维码上的 TLV 0x11。v3 实现了原地应答。
+
+> **`upstream` 后端已于 0.10.0（2026-12-04）移除**，现在只有 `acidify` 一个后端。§5 的部署步骤、§7 第 5 条与 §8 的 `src/backends/upstream.js` 仅作历史记录，配置示例与测试已一并删除。
+
 日期：2026-12-03。本文替换 [风控面复核与调整](risk-control-route.md) 的结论部分——那份文档的**事实**仍然成立，但它的**结论**（"只能降低概率，做不到不触发"）是把"继续用 Acidify 自己登录"当成不可变前提得出的。把前提换掉，结论就变了。
 
 本文所有关于腾讯内部判定的描述仍是**推断**。本机没有服务端诊断证据，只有本地记录、用户观察和公开可查的同类实现失败样本。
@@ -230,6 +234,8 @@ NeoLuna 放弃：签名、AppInfo、设备档案、会话票据、TCP 重连—�
 
 ### 5.2 步骤
 
+历史记录：`upstream` 后端已于 0.10.0 移除，下列步骤不再适用于当前版本。
+
 1. **官方客户端先登录一次。** 在该机器上用官方 NTQQ 登录目标账号，确认能正常收发。这一步建立设备信任，不要跳过。
 2. **部署上游实现。** NapCat / LLOneBot 在官方客户端进程内启用，开一个 OneBot v11 正向 WebSocket（默认常见为 `ws://127.0.0.1:3001/`），设置访问 token。
 3. **写配置。** 复制 `config.upstream.example.json` 为 `config.upstream.local.json`，填账号、上游地址、`NEOLUNA_UPSTREAM_TOKEN` 与 `NEOLUNA_ONEBOT_TOKEN`。
@@ -296,13 +302,13 @@ pnpm traffic --data data/live-[ACCOUNT]-54395
 2. **自动化本身的风险不为零。** 换构建、加缓存都只是把触发面收窄，不是豁免。
 3. **读缓存不能证明"没风控"。** 它只能把一类已知触发（请求扇出）压到阈值以下；`coalesced`/`hits` 涨起来不等于账号更安全，只等于发包更少。
 4. **没有实号长期验收。** 本轮的缓存与构建升级都只做了离线与进程内测试，没有连着真实账号跑过，判据是待验收项。
-5. **`upstream` 后端保留但不在使用范围内。** 它作为"会话归属"的对照实现留着，不接进生产配置。
+5. **`upstream` 后端保留但不在使用范围内。** 它作为"会话归属"的对照实现留着，不接进生产配置。（0.10.0 起已移除。）
 
 ## 8. 相关文件
 
 - `src/read-cache.js`：single-flight + TTL 读缓存（本轮新增，Acidify 路线）
 - `src/backends/acidify-adapter.js`：成员/资料/列表查询接入缓存，`no_cache` 穿透
-- `src/backends/upstream.js`：OneBot v11 上游代理后端（保留，不在当前路线）
+- `src/backends/upstream.js`：OneBot v11 上游代理后端（已于 0.10.0 移除）
 - `test/read-cache.test.js`：TTL、合并、失败不缓存、有界淘汰、适配器接入
 - [个人号稳定性调整](personal-account-stability.md)
 - [风控面复核与调整](risk-control-route.md)：更早一版的结论

@@ -1,4 +1,5 @@
 import { ApiError, decimal, safeNumber } from '../util.js';
+import { senderAttributes } from '../message-sender.js';
 import { parseMessage } from '../message.js';
 import * as coreApi from '@acidify/core';
 import { executeOperation, uncertainEffect } from '../operations.js';
@@ -25,8 +26,11 @@ export function normalizeIncoming(core, message) {
     // Do not emit a partial text message when media/reply conversion is not implemented.
     throw new ApiError(1405, 'Incoming message contains unsupported segments', 'UNSUPPORTED_INCOMING');
   });
+  const extra = message.extraInfo;
   return { scene, peer: String(message.peerUin), sender: String(message.senderUin), sequence: String(message.sequence),
-    time: safeNumber(message.timestamp, 'time'), nickname: message.extraInfo?.nick ?? '', message: messageSegments,
+    time: safeNumber(message.timestamp, 'time'), nickname: extra?.nick ?? '', message: messageSegments,
+    senderAttributes: senderAttributes(scene, extra && { card: extra.groupCard, level: extra.level,
+      role: extra.role?.name?.toLowerCase(), title: extra.specialTitle }),
     meta: { clientSequence: String(message.clientSequence), random: message.random, messageUid: String(message.messageUid) } };
 }
 

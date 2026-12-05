@@ -10,6 +10,11 @@ export const json = value => JSON.stringify(value, (_, v) => typeof v === 'bigin
 export const now = () => Math.floor(Date.now() / 1000);
 export const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+// The two places NeoLuna speaks HTTP itself (Qzone's web CGI and image CDN
+// downloads) present the same client. Keeping one string avoids the case where
+// one path looks like a browser and the other looks like a script.
+export const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 export function decimal(value, name = 'id') {
   if (typeof value === 'number' && !Number.isSafeInteger(value))
     throw new ApiError(1400, `${name} must be an exact integer`, 'INVALID_ID');

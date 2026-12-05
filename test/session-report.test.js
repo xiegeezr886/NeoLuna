@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -30,6 +30,76 @@ test('session report summarizes the offline snapshot and the risk counts', async
   assert.match(out, /read 12, message 4/);
   assert.match(out, /No active-hours window/);
   assert.match(out, /complete it on the phone/);
+});
+
+test('session report says which signing rule produced the session', async t => {
+  const directory = temporary(t), end = 1796211581000;
+  writeFileSync(join(directory, 'last-offline.json'), JSON.stringify({ time: 1796211581, category: 'KICKED_SESSION_EXPIRED',
+    session_health: { time: end, online_since: end - 9000000, credential_issued_at: end - 8900000,
+      signing: { scope: 'OFFICIAL_ENGINE_LIST', protocol_version: '3.2.35-54395', profile: 'linux-54395-basic', explicit_unsigned: 0 } } }));
+  const { code, out } = await run(['--data', directory]);
+  assert.equal(code, 0);
+  assert.match(out, /Signing\s+scope OFFICIAL_ENGINE_LIST, protocol 3\.2\.35-54395, profile linux-54395-basic/);
+  assert.match(out, /commands outside it went out unsigned/);
+  const asJson = await run(['--data', directory, '--json']);
+  assert.deepEqual(JSON.parse(asJson.out).signing, { scope: 'OFFICIAL_ENGINE_LIST', protocol_version: '3.2.35-54395',
+    profile: 'linux-54395-basic', explicit_unsigned: 0 });
+});
+
+test('session report explains a demand the lane refused under its cooldown', async t => {
+  const directory = temporary(t), end = 1796211581000;
+  writeFileSync(join(directory, 'last-offline.json'), JSON.stringify({ time: 1796211581, category: 'SESSION_VERIFICATION_COOLDOWN',
+    session_health: { time: end, online_since: end - 9000000, credential_issued_at: end - 8900000,
+      verification: { state: 'idle', attempts_24h: 2, max_per_day: 4, last: { outcome: 'unanswered' } } } }));
+  const { code, out } = await run(['--data', directory]);
+  assert.equal(code, 0);
+  assert.match(out, /SESSION_VERIFICATION_COOLDOWN/);
+  assert.match(out, /previous demand went unanswered/);
+});
+
+test('session report does not point at behaviour for a kick that followed zero requests', async t => {
+  const directory = temporary(t), end = 1796452713568;
+  writeFileSync(join(directory, 'last-offline.json'), JSON.stringify({ time: 1796452713, category: 'KICKED_SESSION_EXPIRED',
+    reason: '下线通知: 你的账号当前登录已失效，请重新登录。', session_health: { time: end, online_since: end - 5067743, credential_issued_at: end - 472568,
+      risk: { enabled: true, counts: { read: 0, message: 0, management: 0, sensitive: 0 }, blocked: 0,
+        policy: { activeHours: null } } } }));
+  const { code, out } = await run(['--data', directory]);
+  assert.equal(code, 0);
+  assert.match(out, /KICKED_SESSION_EXPIRED/);
+  assert.match(out, /made no requests and the server still ended it/);
+  assert.doesNotMatch(out, /strongest local behavioural lever/);
+  assert.doesNotMatch(out, /lower messagesPerHour/);
+});
+
+test('session report compares the scope that ran with the scope on paper', async t => {
+  const directory = temporary(t), end = 1796211581000;
+  mkdirSync(join(directory, 'signing-scope'), { recursive: true });
+  writeFileSync(join(directory, 'signing-scope', 'baseline.json'), JSON.stringify({ time: end - 60000,
+    signing: { scope: 'OFFICIAL_ENGINE_LIST', protocol_version: '3.2.35-54395', profile: null, explicit_unsigned: 0 } }));
+  writeFileSync(join(directory, 'last-offline.json'), JSON.stringify({ time: 1796211581, category: 'KICKED_SESSION_EXPIRED',
+    session_health: { time: end, online_since: end - 9000000, credential_issued_at: end - 8900000,
+      signing: { scope: 'ALL_COMMANDS', protocol_version: '3.2.35-54395', profile: null, explicit_unsigned: 0 } } }));
+  const { code, out } = await run(['--data', directory]);
+  assert.equal(code, 0);
+  assert.match(out, /Signing baseline\s+OFFICIAL_ENGINE_LIST/);
+  assert.match(out, /this session ran under ALL_COMMANDS/);
+  assert.match(out, /but the baseline recorded OFFICIAL_ENGINE_LIST \(scope differ\)/);
+});
+
+test('session report keeps kicks from two signing scopes apart', async t => {
+  const directory = temporary(t);
+  writeFileSync(join(directory, 'offline-history.jsonl'), [
+    JSON.stringify({ time: 1, category: 'KICKED_SESSION_EXPIRED', online_ms: 600000, signing: { scope: 'ALL_COMMANDS' } }),
+    JSON.stringify({ time: 2, category: 'KICKED_SESSION_EXPIRED', online_ms: 600000, signing: { scope: 'ALL_COMMANDS' } }),
+    JSON.stringify({ time: 3, category: 'KICKED_SESSION_EXPIRED', online_ms: 600000, signing: { scope: 'OFFICIAL_ENGINE_LIST' } }),
+    JSON.stringify({ time: 4, category: 'PLANNED_STOP', online_ms: 60000, signing: { scope: 'OFFICIAL_ENGINE_LIST' } })
+  ].join('\n'));
+  const { code, out } = await run(['--data', directory]);
+  assert.equal(code, 0);
+  assert.match(out, /Session ends split by signing scope \(kicked\/sessions\): ALL_COMMANDS 2\/2, OFFICIAL_ENGINE_LIST 1\/2/);
+  const asJson = await run(['--data', directory, '--json']);
+  assert.deepEqual(JSON.parse(asJson.out).history.by_scope.ALL_COMMANDS,
+    { sessions: 2, kicked: 2, verification: 0, categories: { KICKED_SESSION_EXPIRED: 2 } });
 });
 
 test('session report fails clearly with no diagnostics and with invalid JSON', async t => {

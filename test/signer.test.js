@@ -127,3 +127,16 @@ test('all pinned protected commands resist direct unsigned overrides, including 
   }
   assert.equal(calls, commands.length);
 });
+
+test('the official engine list scope signs only listed commands and keeps required ones signed', async () => {
+  const requested = [];
+  const fetcher = async (url, init) => { requested.push(JSON.parse(init.body).cmd); throw new Error('offline test transport'); };
+  const scoped = { ...config('http://127.0.0.1:1'), policyPlatform: 'linux', protocolVersion: '3.2.35-54395', signScope: 'OFFICIAL_ENGINE_LIST' };
+  for (const command of ['trpc.qq_new_tech.status_svc.StatusService.UnRegister', 'OidbSvcTrpcTcp.0x11c4_100', 'unreviewed.new.command'])
+    assert.equal((await requestSignature(scoped, context, command, 1, new Int8Array(), fetcher)).kind, 'not_required');
+  assert.equal(requested.length, 0);
+  for (const command of ['OidbSvcTrpcTcp.0x102a_1', 'MessageSvc.PbSendMsg', 'wtlogin.login']) await assert.rejects(() => requestSignature(scoped, context, command, 1, new Int8Array(), fetcher), { code: 'SIGNER_NETWORK_ERROR' });
+  // The lists describe one build: for any other version the scope falls back to signing.
+  await assert.rejects(() => requestSignature({ ...scoped, protocolVersion: '3.2.19-39038' }, context, 'trpc.qq_new_tech.status_svc.StatusService.UnRegister', 1, new Int8Array(), fetcher), { code: 'SIGNER_NETWORK_ERROR' });
+  assert.deepEqual(requested, ['OidbSvcTrpcTcp.0x102a_1', 'MessageSvc.PbSendMsg', 'wtlogin.login', 'trpc.qq_new_tech.status_svc.StatusService.UnRegister']);
+});

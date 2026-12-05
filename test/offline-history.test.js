@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseHistory, summarizeHistory } from '../src/offline-history.js';
+import { parseHistory, summarizeHistory, ticketLifetimeHint } from '../src/offline-history.js';
 
 const minute = 60000;
 const record = (category, onlineMs, extra = {}) => ({ time: Date.now(), category, online_ms: onlineMs, ...extra });
@@ -58,11 +58,16 @@ test('verification prompts are counted separately from plain expiries', () => {
     record('KICKED_VERIFICATION_REQUIRED', 150 * minute),
     record('KICKED_VERIFICATION_REQUIRED', 152 * minute),
     record('KICKED_SESSION_EXPIRED', 151 * minute),
-    record('KICKED_OTHER_DEVICE', minute)
+    record('KICKED_OTHER_DEVICE', minute),
+    record('SESSION_VERIFICATION_UNANSWERED', 30 * minute),
+    record('SESSION_VERIFICATION_BUDGET', 10 * minute)
   ]);
   assert.equal(history.kicked, 4);
   assert.equal(history.verification_prompts, 2);
   assert.equal(history.categories.KICKED_OTHER_DEVICE, 1);
+  // An unanswered challenge is not a kick: it must not enter the duration verdict.
+  assert.equal(history.verification_failures, 2);
+  assert.equal(history.duration.count, 4);
 });
 
 test('ticket age is summarised next to session length', () => {
@@ -80,4 +85,34 @@ test('only the most recent sessions are summarised', () => {
   const history = summarizeHistory(rows, { limit: 3 });
   assert.equal(history.sessions, 3);
   assert.equal(history.duration.min, 19 * minute);
+});
+
+test('only sessions the server ended bound the ticket lifetime renewal is tightened to', () => {
+  const history = summarizeHistory([
+    record('KICKED_NO_TEXT', 110 * minute, { credential_age_ms: 151 * minute }),
+    // The ticket was still good when the operator stopped, when another device
+    // took over, and when the user signed this one out: none is a lifetime.
+    record('PLANNED_STOP', 12 * minute, { credential_age_ms: 12 * minute }),
+    record('KICKED_OTHER_DEVICE', 20 * minute, { credential_age_ms: 20 * minute }),
+    record('KICKED_SELF_INITIATED', 25 * minute, { credential_age_ms: 25 * minute }),
+    // A kick after a successful renewal: the age restarts with the new ticket.
+    record('KICKED_NO_TEXT', 130 * minute, { credential_age_ms: 16 * minute }),
+    // A refusal minutes after a hasty relogin, a session under the short-session
+    // line, a ticket younger than the floor, and a local timeout are not either.
+    record('KICKED_SESSION_EXPIRED', 3 * minute, { credential_age_ms: 3 * minute }),
+    record('KICKED_SESSION_EXPIRED', 9 * minute, { credential_age_ms: 40 * minute }),
+    record('KICKED_NO_TEXT', 60 * minute, { credential_age_ms: 2 * minute }),
+    record('SESSION_RENEWAL_DRAIN_TIMEOUT', 60 * minute, { credential_age_ms: 45 * minute }),
+    record('KICKED_NO_TEXT', 36 * minute, { credential_age_ms: 107 * minute })
+  ]);
+  assert.equal(history.lifetime_hint, 107 * minute);
+});
+
+test('a refused renewal or an unanswered demand is a boundary, and one sample says nothing', () => {
+  const refused = record('SESSION_RENEWAL_REJECTED', 120 * minute, { credential_age_ms: 120 * minute });
+  assert.equal(ticketLifetimeHint([refused]), null);
+  assert.equal(ticketLifetimeHint([refused,
+    record('SESSION_VERIFICATION_UNANSWERED', 125 * minute, { credential_age_ms: 125 * minute })]), 120 * minute);
+  assert.equal(ticketLifetimeHint([]), null);
+  assert.equal(ticketLifetimeHint([{ time: 1 }, { time: 2, category: 'KICKED_NO_TEXT' }]), null);
 });

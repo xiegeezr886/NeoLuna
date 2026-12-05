@@ -118,3 +118,63 @@ python scripts/audit-signing-policy.py --module <unpacked>/opt/QQ/resources/app/
 源码还显示 `PacketContext` 构造时会启动连接协程。v0.4.0 的离线预检在构造 Bot **之前**取消父作用域，避免依赖构造后取消的调度时序；通过拦截 Node 网络入口并等待后续事件循环，已验证离线预检没有连接尝试。实际 `--live` 启动使用正常作用域。
 
 本轮没有连接 QQ、调用真实签名服务或发送实际消息。该 profile 的验证等级是固定源码与分发文件一致性、配置绑定和本地签名决策测试。
+
+## 另一种口径：官方引擎自己的指令名单（`signScope`）
+
+profile 回答的是"Acidify 上游认为哪些命令不用签"。第四轮静态分析发现官方 Linux 客户端还有一份自己的答案：`wrapper.node` 在签名引擎内部构造两份指令名单，并集 167 条，顺序与 Acidify 的 Linux 白名单同源。把这份名单做成了可选口径，与 profile 并列、**默认不启用**。
+
+| 项 | 值 |
+| --- | --- |
+| 来源构建 | `3.2.35-54395`（sha256 `dc5209e20002735e…`），只有这一版有名单 |
+| 名单副本 | 甲 98 条 ×2（`0x351fbc3`、`0x66716ee`）、乙 160/159 条 ×2（`0x685a521`、`0x685f89c`） |
+| 并集 | **167 条** |
+| 与固定策略的关系 | `linux` 的 94 条必签命令**全部**在这 167 条里（预检与提取脚本都强制这条） |
+| 数据文件 | `src/backends/official-sign-list.json` |
+| 复核 | `python scripts/extract-engine-sign-list.py --module <wrapper.node> --check`（校验模块 hash 后逐条重扫） |
+
+启用方式（`acidify.signer` 内，两个字段一起写）：
+
+```json
+{
+  "protocolVersion": "3.2.35-54395",
+  "signScope": "OFFICIAL_ENGINE_LIST"
+}
+```
+
+### 它与 profile 的关系
+
+对编目过的 18 个服务入口（16 条不同命令），两个口径的判定**完全一致**：8 个入口需签、10 个入口（9 条命令）免签，免签的就是上面那张表的 9 条。差别只在核心还能发的其他指令：80 条出站指令里有 **50 条**不在官方名单中，启用这个口径后它们将**不带签名发出去**（原来照签）。零业务的会话里，这 50 条实际只碰到主动下线的 `StatusService.UnRegister`。逐条清单与偏移见[第四轮静态分析的落点](round4-conformance.md) §1、§2。
+
+### 为什么它仍然只是"推断口径"
+
+名单确实是官方引擎自己构造的，但**消费它的代码没有找到落点**：在 54395 里这张名单被建成 `std::unordered_set<std::string>` 之后从未被查询（没有"只查不插"的调用点，`std::hash` 对这张集合只算过 1 次且在插入路径里），而模块内唯一的字符串成员测试发生在另一个有序 `std::set<std::string>` 上（`find` 2 处，都是逐元素过滤循环）。所以这个口径的准确说法是"按官方名单推断"，不是"复刻官方判定"。证据与偏移见 [C 分册](../research/2026-12-05/phase4-zcode/C-sign-entry.consumers.md) §2。
+
+### 三个已知边界
+
+- 名单只对 `3.2.35-54395` 成立。换 AppInfo 或换模块版本时，`config.js` 直接拒绝这个口径，`extract-engine-sign-list.py` 也会因 sha256 不符而退出。
+- 它**不能**用来把"签名服务报错的命令"变免签：固定策略里的 94 条优先，`unsignedCommands` 与 profile 都不能覆盖它们。
+- 它没有在实号上验证过。启用会改变服务端看到的签名分布，属于运维者自己的决定。
+
+每个会话的健康快照都会记下当时的口径（`session-health.json` 的 `signing`），`pnpm report` 会把它打成 `Signing` 一行；被踢之后先看这一行，再决定要不要改口径——同一账号在两个口径下的下线不能混为一谈。
+
+### 启用与回退的操作路径（`scripts/signing-scope.js`）
+
+口径是"改线上发包形态、离线验证不了"的开关，所以切换不手改文件，走工具，并留下三样东西：
+
+| 产物 | 位置 | 用途 |
+| --- | --- | --- |
+| 配置备份 | `<dataDir>/signing-scope/backups/<时间戳>-<配置文件名>` | 切换前的整份配置，**逐字节**保存；`revert` 直接还原它 |
+| 基线 | `<dataDir>/signing-scope/baseline.json` | 切换后重载配置并跑离线预检的结果：口径、协议版本、`checks`、`blockers`、配置 sha256 |
+| 流水 | `<dataDir>/signing-scope/ledger.jsonl` | 每次 `enable` / `revert` 一行：时间、动作、`from` / `to` 口径、备份路径、配置 sha256 |
+
+```sh
+node scripts/signing-scope.js enable --config config.local.json   # 需要 protocolVersion 3.2.35-54395
+node scripts/signing-scope.js status --config config.local.json   # 纸面口径 / 基线 / 漂移 / 每个口径的下线次数
+node scripts/signing-scope.js revert --config config.local.json [--from <备份>]
+```
+
+- `enable` 的顺序是**先备份、再改字段、再校验**：改动写进同目录的临时文件，用 `loadConfig`（与 `--check` 同一条校验链）重载通过后才原子改名覆盖；校验不过就把备份写回原处并报错，不会留下一份半改的配置。
+- `status` 只读。它把配置里的口径与基线比对（`match` / `changed`），并从 `offline-history.jsonl` 按 `signing.scope` 分组统计每个口径的下线与会话数。老行没有这个字段，归到 `UNRECORDED`，不猜。
+- `revert` 只认备份，没有备份时明确报 `SCOPE_RESTORE_FAILED`，不擅自把字段写回 `ALL_COMMANDS`——那会掩盖"备份被删了"这件事。
+
+被踢之后的判定链：`pnpm report` 读同一份基线，把会话快照里的实际口径和基线对照。两者不一致时它直接说"这次会话跑在 X，而基线记录的是 Y，配置在会话开始后改过，按 X 归因"；一致时只报口径本身。`offline-history.jsonl` 里出现两个口径时，报告会按口径拆开计数并提示两组分开比较——**一个口径下的被踢不能拿来评价另一个口径**。

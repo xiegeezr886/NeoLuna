@@ -52,3 +52,15 @@ test('session snapshots have monotonic revisions and last committed state after 
   assert.equal(vault.read('1').snapshot, '{"ticket":"second"}');
   assert.equal(vault.save('1', '{}'), 3); vault.close();
 });
+
+test('reply lookup distinguishes reused QQ sequences by sender and timestamp', () => {
+  const store = new Store(':memory:', 'acidify:1');
+  try {
+    const ref = { scene: 'group', peer: '2', sequence: '9', sender: '3', time: 10, message: [] };
+    const first = store.saveMessage(ref), second = store.saveMessage({ ...ref, time: 11 });
+    assert.equal(store.findMessage('group', '2', '9', '3', 10), first);
+    assert.equal(store.findMessage('group', '2', '9', '3', 11), second);
+    assert.equal(store.findMessage('group', '2', '9', '3', 12), null);
+    assert.equal(store.findMessage('group', '2', '9'), null);
+  } finally { store.close(); }
+});

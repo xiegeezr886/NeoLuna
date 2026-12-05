@@ -63,6 +63,10 @@ for (const format of ['legacy', 'signserver', 'lagrange-v2']) {
     assert.equal(code, 0); assert.equal(report.result, 'CONTRACT_PASSED'); assert.equal(report.network_started, true);
     assert.equal(report.version_evidence, format === 'legacy' ? 'MATCHING_RESPONSE_DECLARATION' : 'CONFIGURATION_ONLY');
     assert.equal(report.signature_bytes, 2); assert.equal(s.requests.length, 1);
+    // Round-4: the pinned module carries no signer context under a bare dlopen,
+    // so token/extra stay empty and the probe says so instead of leaving blanks.
+    assert.equal(report.token_bytes, 0); assert.equal(report.extra_bytes, 0);
+    assert.equal(report.signer_context, 'NO_CONTEXT_EXPECTED_FOR_PINNED_MODULE');
     assert.equal(s.requests[0].auth, 'Bearer private-probe-token');
     assert.ok(!JSON.stringify(report).includes(s.fixture.body));
     assert.ok(!JSON.stringify(report).includes('abcd'));
@@ -70,6 +74,18 @@ for (const format of ['legacy', 'signserver', 'lagrange-v2']) {
       { cmd: s.fixture.command, seq: s.fixture.seq, src: s.fixture.body });
   });
 }
+
+test('a signer that returns token or extra is reported as an unexpected signer context', { timeout: 10000 }, async t => {
+  const s = await setup(t);
+  s.setResponse({ version: '3.2.19-39038', value: { sign: 'abcd', token: 'ffee', extra: '' } });
+  const { code, report } = await s.run('--request', '--fixture', s.fixturePath);
+  assert.equal(code, 0); assert.equal(report.result, 'CONTRACT_PASSED');
+  assert.equal(report.signature_bytes, 2);
+  assert.equal(report.token_bytes, 2); assert.equal(report.extra_bytes, 0);
+  assert.equal(report.signer_context, 'UNEXPECTED_TOKEN_OR_EXTRA');
+  // The lengths are reported; the material itself never is.
+  assert.ok(!JSON.stringify(report).includes('ffee'));
+});
 
 test('probe reports missing version precisely and never treats explicit unsigned commands as a service check', { timeout: 10000 }, async t => {
   const s = await setup(t);

@@ -29,11 +29,17 @@ export class AcidifyBackend extends EventEmitter {
       traffic: this.traffic ?? null,
       offline_category: this.offlineCategory ?? null,
       session_renewal: this.sessionRenewal ?? null,
+      verification: this.verification ?? null,
       session_transport: this.sessionTransport ?? null,
       last_failure: this.lastFailure ?? null, live_verified: false } }; }
   assertReady() {
-    if (this.state !== 'online' || !this.child?.connected || this.stopping || this.terminal)
+    if (this.stopping || this.terminal || !this.child?.connected)
       throw new ApiError(1503, 'QQ account is not online', 'OFFLINE');
+    // A challenge is more specific than "offline": the session exists and the
+    // answer is a scan, so say that instead of hiding it behind OFFLINE.
+    if (this.verification?.blocking)
+      throw new ApiError(1503, 'A server verification challenge is pending; scan the QR before sending requests', 'VERIFICATION_REQUIRED');
+    if (this.state !== 'online') throw new ApiError(1503, 'QQ account is not online', 'OFFLINE');
     if (this.sessionRenewal?.busy) throw new ApiError(1503, 'Session renewal is in progress; request was not sent', 'SESSION_RENEWING');
   }
   failure(code) {
@@ -115,6 +121,7 @@ export class AcidifyBackend extends EventEmitter {
         else if (m.type === 'read_cache' && isObject(m.value)) this.readCache = m.value;
         else if (m.type === 'traffic' && isObject(m.value)) this.traffic = m.value;
         else if (m.type === 'session_renewal' && isObject(m.value)) { this.sessionRenewal = m.value; this.emit('session_renewal', m.value); }
+        else if (m.type === 'verification' && isObject(m.value)) { this.verification = m.value; this.emit('verification', m.value); }
         else if (m.type === 'session_transport' && isObject(m.value)) { this.sessionTransport = m.value; this.emit('session_transport', m.value); }
         else if (m.type === 'qr') this.emit('qr', m.path);
         else if (m.type === 'qr_state' && ['UNKNOWN', 'CONFIRMED', 'CODE_EXPIRED', 'WAITING_FOR_SCAN', 'WAITING_FOR_CONFIRMATION', 'CANCELLED'].includes(m.value)) this.emit('qr_state', m.value);
@@ -134,12 +141,33 @@ export class AcidifyBackend extends EventEmitter {
       child.on('error', () => {
         this.endSession(this.stopping || this.terminal ? undefined : 'WORKER_ERROR', !!child.pid);
       });
+      // The worker's last words travel on stderr (`NEOLUNA_FATAL:<code>`), and the
+      // IPC channel can close before that line has been read. While a startup is
+      // still pending, the rejection would then name the disconnect instead of the
+      // code the worker actually reported — under load that is a coin flip, and it
+      // is the difference between "LOGIN_COOLDOWN" and "WORKER_IPC_DISCONNECTED"
+      // in the operator's log. Wait for 'close', which fires only after stderr is
+      // drained; a short fallback keeps a wedged pipe from stalling the report.
+      const endAfterStdio = (code, kill) => {
+        if (this.terminal) return;
+        if (!this.rejectStartup) { this.endSession(code, kill); return; }
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          // stderr may have ended the session while we waited; do not overwrite
+          // its terminal failure with the generic disconnect code.
+          if (!this.terminal) this.endSession(code, kill);
+        };
+        const timer = setTimeout(finish, 250);
+        child.once('close', finish);
+      };
       child.on('disconnect', () => {
-        this.endSession(this.stopping || this.terminal ? undefined : 'WORKER_IPC_DISCONNECTED', !this.stopping);
+        endAfterStdio(this.stopping || this.terminal ? undefined : 'WORKER_IPC_DISCONNECTED', !this.stopping);
       });
       child.on('exit', code => {
-        if (code === 70) { this.signerState = 'failed'; this.endSession(this.signerFailure ?? 'SIGNER_FAILED', false); }
-        else this.endSession(this.stopping ? undefined :
+        if (code === 70) { this.signerState = 'failed'; endAfterStdio(this.signerFailure ?? 'SIGNER_FAILED', false); }
+        else endAfterStdio(this.stopping ? undefined :
           ({ 72: 'WORKER_IPC_FAILED', 74: 'LOGIN_TIMEOUT', 75: 'ACCOUNT_OFFLINE' })[code] ??
           (this.terminalFailure ? undefined : 'WORKER_EXITED'), false);
       });

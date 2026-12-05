@@ -1,0 +1,77 @@
+name: Portable release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win-x64, runner: windows-2022, check: smoke }
+          - { target: darwin-arm64, runner: macos-15, check: smoke }
+          - { target: darwin-x64, runner: macos-15-intel, check: smoke }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, check: smoke }
+          - { target: linux-x64, runner: ubuntu-24.04, check: smoke }
+          # Android ships no Node runtime and cannot run on a desktop host, so it is
+          # built and structurally verified here instead of launch-tested.
+          - { target: android-arm64, runner: ubuntu-24.04, check: verify }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check release tag against package version
+        shell: bash
+        run: test "$GITHUB_REF_TYPE" = tag && test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: node --test test/cli.test.js test/worker-runtime.test.js test/adapter.test.js
+      - run: python scripts/build-portable.py ${{ matrix.target }}
+      - run: python scripts/check-portable.py ${{ matrix.check }} ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-${{ matrix.target }}
+          path: dist/${{ github.ref_name }}/assets/NeoLuna-*
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: portable-*
+          merge-multiple: true
+          path: dist/${{ github.ref_name }}/assets
+      - run: python3 scripts/check-portable.py sums
+      - name: Publish archives and checksum manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$TAG/assets/"* --clobber
+          else
+            gh release create "$TAG" "dist/$TAG/assets/"* --verify-tag --title "NeoLuna $TAG" --generate-notes
+          fi

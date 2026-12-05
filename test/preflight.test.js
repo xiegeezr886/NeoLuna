@@ -16,18 +16,8 @@ import { loadConfig } from '../src/config.js';
 import { preflight } from '../src/preflight.js';
 import { temporary } from './helpers.js';
 
-function configuration(t) {
-  const dir = temporary(t), path = join(dir, 'config.json');
-  const c = { backend: 'acidify', account: '10001', dataDir: 'runtime',
-    reverseWs: { url: 'ws://127.0.0.1:1/', tokenEnv: 'NEOLUNA_PREFLIGHT_TOKEN' },
-    acidify: { appInfoPath: 'appinfo.json', signer: { url: 'http://127.0.0.1:1/', format: 'legacy',
-      protocolVersion: '3.2.19-39038', unsignedCommands: [], tokenEnv: 'NEOLUNA_PREFLIGHT_SIGNER' } } };
-  writeFileSync(join(dir, 'appinfo.json'), core.AppInfo.Bundled.Linux_39038.toJson());
-  writeFileSync(path, JSON.stringify(c));
-  process.env.NEOLUNA_PREFLIGHT_TOKEN = 'private-onebot-token'; process.env.NEOLUNA_PREFLIGHT_SIGNER = 'private-signer-token';
-  t.after(() => { delete process.env.NEOLUNA_PREFLIGHT_TOKEN; delete process.env.NEOLUNA_PREFLIGHT_SIGNER; });
-  return { dir, path, c };
-}
+import { configuration } from './fixtures/acidify-config.js';
+
 test('live configuration preflight constructs actual core offline without creating runtime files or leaking tokens', async t => {
   const { dir, path } = configuration(t);
   const report = await preflight(loadConfig(path, true));
@@ -35,7 +25,44 @@ test('live configuration preflight constructs actual core offline without creati
   assert.ok(report.checks.includes('offline_bot_construction')); assert.ok(!JSON.stringify(report).includes('private-'));
   assert.ok(report.checks.includes('signing_policy_fingerprint')); assert.equal(report.signing_policy.protected_commands, 94);
   assert.equal(report.signing_policy.platform, 'linux'); assert.equal(report.signing_policy.known_required_commands, 432);
+  assert.equal(report.signing_policy.sign_scope, 'ALL_COMMANDS');
   assert.equal(existsSync(join(dir, 'runtime')), false);
+});
+
+test('defaults refuse nothing locally: no login or send limit, no risk profile, no lane cooldown or cap', async t => {
+  const { path, c } = configuration(t);
+  const report = await preflight(loadConfig(path, true));
+  assert.equal(report.risk_control.policy.enabled, false);
+  assert.equal(report.account_safety.limits, 'off');
+  assert.deepEqual(Object.values(report.account_safety.policy).filter(value => value > 0), []);
+  assert.equal(report.verification.policy.cooldownMs, 0); assert.equal(report.verification.policy.maxPerDay, 0);
+  assert.equal(report.commands.policy.cooldownMs, 0);
+  // Each one still exists for an operator who wants it back.
+  writeFileSync(path, JSON.stringify({ ...c, acidify: { ...c.acidify, risk: { enabled: true }, safety: { loginsPerHour: 2 } } }));
+  const opted = await preflight(loadConfig(path, true));
+  assert.equal(opted.risk_control.policy.enabled, true); assert.equal(opted.risk_control.policy.warmupMs, 120000);
+  assert.equal(opted.account_safety.limits, 'configured'); assert.equal(opted.account_safety.policy.loginsPerHour, 2);
+});
+
+test('preflight reports how a QR reaches the operator and what the host reveals, without showing or playing anything', async t => {
+  const { path, c } = configuration(t);
+  const report = await preflight(loadConfig(path, true));
+  assert.ok(report.checks.includes('qr_alert_policy'));
+  assert.deepEqual(report.qr_alert.policy, { open: true, sound: true, remindMs: 30000, console: 'http://127.0.0.1:6712' });
+  assert.equal(report.qr_alert.scope, 'operator_desktop');
+  // Linux is declared; what the wire shows is the OS running the worker.
+  assert.deepEqual(report.transport_platform, { declared: 'linux', worker_host: process.platform,
+    tcp_fingerprint_source: 'os_running_the_worker', protocol_bytes_vary_by_host: false });
+  const warning = (report.warnings ?? []).join('\n');
+  if (process.platform === 'win32') {
+    assert.match(warning, /AppInfo declares Linux, but this host is win32/);
+    // The advice has to be true: the signer VM would not change the fingerprint.
+    assert.match(warning, /user-mode networking, such as the signer VM, keeps the host fingerprint/);
+  } else if (process.platform === 'linux') assert.equal(report.warnings, undefined);
+  for (const [policy, message] of [[{ remindMs: 4999 }, /qrAlert\.remindMs/], [{ beep: true }, /unknown option/], [{ open: 'yes' }, /qrAlert\.open/]]) {
+    c.acidify.qrAlert = policy; writeFileSync(path, JSON.stringify(c));
+    assert.throws(() => loadConfig(path, true), message);
+  }
 });
 
 test('configuration blocks every pinned required-signature command and rejects duplicate or malformed exemptions', t => {

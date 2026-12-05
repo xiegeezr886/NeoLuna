@@ -1,0 +1,13 @@
+{
+  "identifier": "local-pages",
+  "description": "NeoLuna's own Vue pages: the console and its status card in the main window, and the QR window. The main window has no native frame, so its pages minimize, maximize and close it and drag it by its title bar. The console server is reached from Rust only; no page talks to it, and nothing can be sent to the gateway from a page.",
+  "local": true,
+  "windows": ["main", "qr"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging"
+  ]
+}

@@ -1,4 +1,5 @@
 import { ApiError, boolean, decimal, failed, isObject, messageId, safeNumber } from './util.js';
+import { messageSender } from './message-sender.js';
 import { parseMessage, cqString } from './message.js';
 import { version } from './version.js';
 import { operations, prepareOperation } from './operations.js';
@@ -33,7 +34,7 @@ export class Actions {
     if (action === 'neoluna_get_actions') return { actions: Object.values(operations).map(x => ({ action: x.name, mutates: x.mutates,
       available: !!b.invoke, params: Object.keys(x.spec), core_methods: x.methods })), custom: this.scripts?.names ?? [] };
     if (action === 'neoluna_get_capabilities') return { ...b.capabilities, backend: b.kind, live_verified: false,
-      transport: 'reverse-universal-ws', events: b.kind === 'mock' ? ['private', 'group'] : ['private', 'group', 'request', 'notice'],
+      transport: 'reverse-universal-ws', events: ['private', 'group', 'request', 'notice'],
       custom_actions: this.scripts?.names ?? [],
       unsupported: ['temporary-sessions', 'async-actions', 'rate-limited-actions', 'group-dismissal', 'qzone-albums', 'qzone-friend-feed'] };
     if (this.scripts?.names.includes(action)) return this.mutate(action, () => this.scripts.invoke(action, p));
@@ -46,7 +47,7 @@ export class Actions {
         throw new ApiError(1400, 'Stored sequence/time cannot be represented by OneBot int32 fields', 'PRECISION_LOSS');
       return { time, message_type: ref.scene, message_id: id,
         real_id: realId,
-        sender: { user_id: safeNumber(ref.sender, 'user_id'), nickname: ref.nickname ?? '' },
+        sender: messageSender(ref),
         message: ref.message, raw_message: cqString(ref.message),
         ...(ref.scene === 'group' ? { group_id: safeNumber(ref.peer, 'group_id') } : {}),
         neoluna: { source: 'local_snapshot', recalled: !!ref.recalled } };

@@ -41,6 +41,19 @@ test('adapter maps outgoing builders and keeps 64-bit values as decimal strings'
   assert.equal(result.sequence, '9007199254740993'); assert.deepEqual(calls, [['text', 'hi'], ['at', null, '全体成员'], ['face', 1]]);
   await assert.rejects(() => adapter.send('group', '20001', [{ type: 'reply', data: { id: '1' } }]), { code: 'INVALID_REPLY' });
 });
+test('Acidify retains group sender details only in the group scene', () => {
+  const extra = { nick: 'Alice', groupCard: 'A', role: core.GroupMemberRole.ADMIN, specialTitle: 'helper', level: 0 };
+  const normalize = (name, extraInfo) => normalizeIncoming(core, { scene: { name }, peerUin: 22n, senderUin: 11n,
+    sequence: 1n, clientSequence: 1n, messageUid: 1n, timestamp: 100n, random: 0, extraInfo,
+    segments: { asJsReadonlyArrayView: () => [] } });
+  const group = normalize('GROUP', extra);
+  assert.equal(group.nickname, 'Alice');
+  assert.deepEqual(group.senderAttributes, { card: 'A', level: '0', role: 'admin', title: 'helper' });
+  assert.deepEqual(normalize('FRIEND', extra).senderAttributes, {});
+  assert.deepEqual(normalize('GROUP', null).senderAttributes, {});
+  assert.equal(Object.hasOwn(normalize('GROUP', { ...extra, role: { name: 'UNKNOWN' } }).senderAttributes, 'role'), false);
+});
+
 test('incoming conversion refuses partial text when an unsupported segment is present', () => {
   assert.throws(() => normalizeIncoming(core, { scene: { name: 'GROUP' }, segments: { asJsReadonlyArrayView: () => [{}] } }), { code: 'UNSUPPORTED_INCOMING' });
 });

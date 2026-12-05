@@ -46,7 +46,7 @@ node scripts/probe-signer.js --config config.signer.local.json --fixture data/si
 
 每次至多调用一次配置的完整 URL。请求超时覆盖响应正文读取，响应上限 64 KiB；任何重定向均拒绝，失败响应的流会被取消。没有公共服务回退、自动重试或自动版本探测。
 
-`ok=true, result=CONTRACT_PASSED` 表示本次服务响应满足已配置格式。`version_evidence=CONFIGURATION_ONLY` 表示响应没有版本字段；`MATCHING_RESPONSE_DECLARATION` 表示响应声明与配置相同。两者的 `signature_validity` 都是 `NOT_TESTED`。返回的签名字节不会写入报告。
+`ok=true, result=CONTRACT_PASSED` 表示本次服务响应满足已配置格式。`version_evidence=CONFIGURATION_ONLY` 表示响应没有版本字段；`MATCHING_RESPONSE_DECLARATION` 表示响应声明与配置相同。两者的 `signature_validity` 都是 `NOT_TESTED`。返回的签名字节不会写入报告。报告另带 `signature_bytes` / `token_bytes` / `extra_bytes` 三个长度与 `signer_context` 判读：固定模块在裸 `dlopen` 下不建签名上下文，`token`/`extra` 为空属正常；非空会标成 `UNEXPECTED_TOKEN_OR_EXTRA`，意思是有东西填充了上下文，先查清再用。依据见 [本机签名服务](local-signer.md#签名响应里的三个长度)。
 
 ## 命令策略
 

@@ -2,7 +2,7 @@
 
 NeoLuna 0.7.0。以下实现已经过本地适配器、数据库、替代核心子进程和 OneBot WebSocket 测试，尚未通过真实 QQ 账号验收。运行仍需要匹配的 AppInfo 和经过核查的签名服务；新增功能未扩大签名豁免清单。
 
-从 0.6.0 起，`acidify.risk` 默认把 QQ 空间全部动作、群文件上传与变更、群公告、精华列为敏感面：`allowSensitive` 为 `false` 时这些请求在进入协议核心前返回 `SENSITIVE_ACTION_BLOCKED`（retcode 1405）。这不是接口缺失，而是本地风控策略；原因与恢复代价见 [个人号协议路线的风控面复核与调整](risk-control-route.md)。
+`acidify.risk` 可以把 QQ 空间全部动作、群文件上传与变更、群公告、精华列为敏感面：开启该层且 `allowSensitive` 为 `false` 时，这些请求在进入协议核心前返回 `SENSITIVE_ACTION_BLOCKED`（retcode 1405）。0.6.0 到 0.9.0 这是默认行为；**0.10.0 起该层默认关闭**，这些动作不再被本地拦截。这不是接口缺失，而是可选的本地策略；原因与恢复代价见 [个人号协议路线的风控面复核与调整](risk-control-route.md)。
 
 消息封装使用 OneBot v11 的 `action`、`params`、`echo`，响应保持 `status/retcode/data/echo`。群公告、群文件、精华、回应、QQ 空间属于扩展动作，参数和返回值不承诺与所有其他框架一致。
 
@@ -39,7 +39,7 @@ pnpm list:actions
 
 接收支持文字、提及、表情、回复、图片、语音、视频、文件、转发引用、JSON、Markdown 和商城表情。接收媒体的 `file` 是核心的资源句柄；`get_image {file}` 获取并验证图片，缓存到 `<dataDir>/downloads/`，返回 `file`（绝对路径）、`filename`、`size`、`url`、尺寸。只下载指定 QQ 媒体域名的 HTTPS 地址，不跟随重定向。`get_media_url {file}` 返回资源下载 URL，不下载文件；文件消息使用下表的文件 URL 动作。
 
-回复引用若尚无唯一的本地映射，会保留为 `neoluna_reply`，包含原始 `sequence/sender/time`；不伪造 OneBot ID。未映射的撤回通知为 `neoluna_unmapped_recall`，`message_id=null`。只有唯一映射的消息才发送标准撤回 ID。转发内容的深度拉取与合并转发发送尚未实现。
+回复引用若尚无唯一的本地映射，会保留为 `neoluna_reply`，包含原始 `sequence`（Acidify 还附带 `sender/time`）。Acidify 按会话、发送者、序号和时间精确匹配，不伪造 OneBot ID。未映射的撤回通知为 `neoluna_unmapped_recall`，`message_id=null`。只有唯一映射的消息才发送标准撤回 ID。转发内容的深度拉取与合并转发发送尚未实现。
 
 ## 群管理与联系人
 
@@ -136,7 +136,7 @@ HTTP 固定为指定 HTTPS 地址，禁止重定向，超时 10 秒，响应最�
 "scripts": ["examples/custom-actions.mjs"]
 ```
 
-每个模块导出 `actions` 对象。名称必须以 `custom_` 开头，不允许覆盖内置动作或重复注册。最多 8 个文件、64 个动作；路径相对配置文件解析。完整模拟配置见 `config.scripts.example.json`。
+每个模块导出 `actions` 对象。名称必须以 `custom_` 开头，不允许覆盖内置动作或重复注册。最多 8 个文件、64 个动作；路径相对配置文件解析。在 Acidify 配置的 `scripts` 数组中列出模块即可。
 
 ```javascript
 export const actions = {

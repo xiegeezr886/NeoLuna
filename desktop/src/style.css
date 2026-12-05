@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* NeoLuna's palette on the roles the vendored Axolotl components read. The role
+   names are upstream (packages/ui); the values come from the logo gradient.
+   The theme is the app's choice, resolved on <html> by console/theme.ts. */
+:root {
+  --color-brand:#087dbf;
+  --color-accent-contrast:#ffffff;
+  --color-brand-shadow:#087dbf66;
+  --color-brand-highlight:#087dbf40;
+  /* The one danger colour the vendored buttons name (the close control, which
+     fills with it when hovered; without it that fill is nothing at all). */
+  --color-red:#cf3f3f;
+  --color-text-primary:#1b2330;
+  --color-text-default:#3c4557;
+  --color-text-tertiary:#6b7487;
+  --color-divider:#dfe4ee;
+  --surface-card:#f9fbff;
+  --surface-1:#ffffff;
+  --surface-1-opaque:#ffffff;
+  --surface-2:#f3f5fb;
+  --surface-3:#edf0f8;
+  --surface-4:#e6eaf5;
+  --surface-5:#d5dcea;
+  --hover-brightness:0.97;
+  --radius-lg:24px;
+  --radius-md:12px;
+  --radius-sm:8px;
+  --radius-max:9999px;
+  --home-widget-bg-opacity:100%;
+  --home-widget-bg-alpha:1;
+  --app-bg:#ffffff;
+  color-scheme:light;
+  font-family:'Segoe UI','Microsoft YaHei UI','PingFang SC',system-ui,sans-serif;
+  font-size:16px;
+  color:var(--color-text-primary);
+  background:var(--app-bg);
+}
+html[data-theme='dark'] {
+  --color-brand:#4aa6e3;
+  --color-accent-contrast:#06121f;
+  --color-brand-shadow:#4aa6e366;
+  --color-brand-highlight:#4aa6e340;
+  --color-red:#e5484d;
+  --color-text-primary:#eef2fa;
+  --color-text-default:#c3cbdb;
+  --color-text-tertiary:#8f99ad;
+  --color-divider:#2b3344;
+  --surface-card:#161b26;
+  --surface-1:#121620;
+  --surface-1-opaque:#121620;
+  --surface-2:#1a1f2c;
+  --surface-3:#1f2533;
+  --surface-4:#272e3e;
+  --surface-5:#343c4f;
+  --hover-brightness:1.12;
+  --app-bg:#121620;
+  color-scheme:dark;
+}
+/* Before the page's script has resolved the theme: the system's own, as the
+   pages used to follow it. */
+@media (prefers-color-scheme:dark) {
+  html:not([data-theme]) {
+    --color-brand:#4aa6e3;
+    --color-accent-contrast:#06121f;
+    --color-brand-shadow:#4aa6e366;
+    --color-brand-highlight:#4aa6e340;
+    --color-red:#e5484d;
+    --color-text-primary:#eef2fa;
+    --color-text-default:#c3cbdb;
+    --color-text-tertiary:#8f99ad;
+    --color-divider:#2b3344;
+    --surface-card:#161b26;
+    --surface-1:#121620;
+    --surface-1-opaque:#121620;
+    --surface-2:#1a1f2c;
+    --surface-3:#1f2533;
+    --surface-4:#272e3e;
+    --surface-5:#343c4f;
+    --hover-brightness:1.12;
+    --app-bg:#121620;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;min-width:320px}
+h1,h2,h3,p{margin:0}
+svg{flex-shrink:0}
+
+/* Main window until the console server is there. */
+.app-shell{height:100dvh;min-height:420px;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--surface-1)}
+.app-shell main{overflow:auto;display:flex;align-items:center;justify-content:center;padding:28px 48px}
+.status-card{width:100%;max-width:880px}
+.app-logo{display:block;width:112px;height:112px}
+.project-wordmark{font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.status-line{display:flex;align-items:center;gap:.5rem;font-size:17px;color:var(--color-text-default)}
+.status-dot{width:10px;height:10px;border-radius:50%;background:var(--color-text-tertiary);flex-shrink:0}
+.status-card[data-phase=up] .status-dot{background:#1f9d55}
+.status-card[data-phase=starting] .status-dot,.status-card[data-phase=connecting] .status-dot{background:#d99a00;animation:status-pulse 1.2s ease-in-out infinite}
+.status-card[data-phase=failed] .status-dot,.status-card[data-phase=no-home] .status-dot,.status-card[data-phase=no-node] .status-dot{background:#cf3f3f}
+.status-icon{width:20px;height:20px;color:#cf3f3f}
+@keyframes status-pulse{50%{opacity:.35}}
+.console-address{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-size:13px;color:var(--color-text-tertiary)}
+.console-address code{user-select:all;font-size:13px;padding:2px 8px;border-radius:var(--radius-max);background:var(--surface-4);color:var(--color-text-default)}
+.card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.status-detail{flex-basis:100%;font-size:13px;color:#cf3f3f;word-break:break-all;white-space:pre-wrap}
+.app-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:10px 20px;border-top:1px solid var(--color-divider);color:var(--color-text-tertiary);font-size:12px}
+@media (max-width:640px){.app-shell main{padding:18px 20px}.project-wordmark{font-size:32px}}
+
+/* QR window: frameless and always on top; its titlebar is the drag region. */
+.qr-shell{height:100dvh;display:flex;flex-direction:column;background:var(--surface-1)}
+.titlebar{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;user-select:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--color-text-default);pointer-events:none}
+.qr-main{display:flex;flex:1;flex-direction:column;align-items:center;gap:10px;padding:6px 24px 22px;text-align:center}
+/* The card stays white in the dark palette: a camera needs the light quiet zone. */
+.qr-card{display:flex;align-items:center;justify-content:center;width:320px;height:320px;flex-shrink:0;background:#fff;border-radius:16px;border:1px solid var(--color-divider);overflow:hidden}
+.qr-image{display:block;max-width:none}
+.qr-image.pixelated{image-rendering:pixelated}
+.qr-outcome{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;color:var(--color-text-default);font-weight:600}
+.qr-outcome svg{width:48px;height:48px}
+.outcome-confirmed svg{color:#1f9d55}
+.outcome-checking svg{color:#d99a00}
+.outcome-expired svg{color:#cf3f3f}
+.outcome-note{font-weight:400;color:var(--color-text-tertiary);font-size:14px}
+.qr-title{font-size:18px;line-height:1.4}
+.qr-countdown{display:flex;align-items:center;gap:6px;font-size:16px;font-variant-numeric:tabular-nums;color:var(--color-text-default)}
+.qr-countdown svg,.qr-hint svg{width:18px;height:18px}
+/* Keeps its height when there is no hint, so the line below it does not move. */
+.qr-hint{display:flex;align-items:center;justify-content:center;gap:6px;min-height:21px;font-size:14px;color:var(--color-text-default)}
+.qr-note{font-size:13px;color:var(--color-text-tertiary)}
+
+/* A window without a native frame, as Axolotl's: the controls sit at the top
+   right of the page over whatever it shows, centred in the top bar's 64 px so
+   that they line up with what the bar holds; and where the page has no top bar
+   an empty strip of the same height is what the window is dragged by. The
+   strip's own width (a divider, three 36 px buttons and their gaps) is what the
+   top bar keeps free. */
+.window-controls{position:fixed;top:0;right:0;z-index:60;height:64px;margin-right:6px;user-select:none}
+.window-controls::before{content:"";flex:none;width:1px;height:20px;margin-right:8px;background:var(--color-divider)}
+.drag-strip{position:fixed;inset:0 0 auto 0;z-index:45;display:flex;align-items:center;justify-content:flex-end;height:64px;padding-right:164px;user-select:none}
+
+/* Scroll bars: a slim rounded thumb on a transparent track, in the page's
+   colours (Modrinth UI's rule for its panels, which Axolotl ships). Nothing
+   sets `scrollbar-color`: set, it would replace this with the system's shape. */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--color-text-tertiary);border:2px solid transparent;border-radius:5px;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--color-text-default);background-clip:content-box}
+::-webkit-scrollbar-corner{background:transparent}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

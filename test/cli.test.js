@@ -1,34 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { WebSocketServer } from 'ws';
-import { temporary, until } from './helpers.js';
+import { configuration } from './fixtures/acidify-config.js';
+const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
 
-test('CLI rejects a second instance before it connects; a replacement starts after a crash', { timeout: 15000 }, async t => {
-  const directory = temporary(t), path = join(directory, 'config.json');
-  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 }); await once(server, 'listening');
-  let connections = 0; server.on('connection', () => connections++);
-  writeFileSync(path, JSON.stringify({ backend: 'mock', account: '10001', dataDir: 'runtime',
-    reverseWs: { url: `ws://127.0.0.1:${server.address().port}/`, token: 'local-test' } }));
-  const processes = [];
-  const launch = () => {
-    const child = spawn(process.execPath, [fileURLToPath(new URL('../src/cli.js', import.meta.url)), '--config', path], { windowsHide: true });
-    const record = { child, closed: once(child, 'close'), errors: '' };
-    child.stdout.resume(); child.stderr.on('data', b => { record.errors += b; }); processes.push(record); return record;
-  };
-  try {
-    const first = launch(); await until(() => connections === 1);
-    const second = launch(), [secondCode] = await second.closed;
-    assert.equal(secondCode, 1); assert.match(second.errors, /INSTANCE_IN_USE/); assert.equal(connections, 1);
-    first.child.kill(); await first.closed;
-    launch(); await until(() => connections === 2);
-  } finally {
-    for (const p of processes) if (p.child.exitCode === null && p.child.signalCode === null) p.child.kill();
-    await Promise.all(processes.map(p => p.closed));
-    for (const ws of server.clients) ws.terminate(); await new Promise(resolve => server.close(resolve));
+test('CLI defaults to local Acidify config; only explicit live mode may log in', t => {
+  const { dir, c } = configuration(t);
+  writeFileSync(join(dir, 'config.local.json'), JSON.stringify(c));
+  const run = args => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8', timeout: 5000 });
+  const bare = run([]); assert.equal(bare.status, 1); assert.match(bare.stderr, /--live/);
+  const check = run(['--check']); assert.equal(check.status, 0, check.stderr);
+  assert.equal(JSON.parse(check.stdout).backend, 'acidify'); assert.equal(JSON.parse(check.stdout).network_started, false);
+  for (const backend of ['upstream', 'mock']) {
+    writeFileSync(join(dir, 'config.local.json'), JSON.stringify({ ...c, backend }));
+    const result = run(['--live']); assert.equal(result.status, 1); assert.match(result.stderr, /Only backend: acidify/);
   }
+  assert.equal(existsSync(join(dir, 'runtime')), false);
 });

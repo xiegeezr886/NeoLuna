@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/store.js';
 import { Actions } from '../src/actions.js';
-import { MockBackend } from '../src/backends/mock.js';
+import { MockBackend } from './fixtures/mock-backend.js';
 
 async function fixture(t) {
   const store = new Store(':memory:', 'mock:10001'), backend = new MockBackend('10001', store);

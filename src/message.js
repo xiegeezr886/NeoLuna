@@ -3,32 +3,36 @@ import { ApiError, decimal, isObject, messageId, safeNumber } from './util.js';
 const unescape = (s, param = false) => s.replace(/&#91;/g, '[').replace(/&#93;/g, ']').replace(/&#44;/g, param ? ',' : '&#44;').replace(/&amp;/g, '&');
 const escape = (s, param = false) => String(s).replace(/&/g, '&amp;').replace(/\[/g, '&#91;').replace(/\]/g, '&#93;').replace(/,/g, param ? '&#44;' : ',');
 
-export function parseMessage(input, autoEscape = false) {
-  let segments;
-  if (typeof input === 'string') {
-    if (autoEscape) segments = [{ type: 'text', data: { text: input } }];
-    else {
-      segments = [];
-      let cursor = 0;
-      while (cursor < input.length) {
-        const start = input.indexOf('[CQ:', cursor);
-        if (start < 0) { segments.push({ type: 'text', data: { text: unescape(input.slice(cursor)) } }); break; }
-        if (start > cursor) segments.push({ type: 'text', data: { text: unescape(input.slice(cursor, start)) } });
-        const end = input.indexOf(']', start);
-        if (end < 0) throw new ApiError(1400, 'Unterminated CQ segment', 'INVALID_MESSAGE');
-        const [type, ...pairs] = input.slice(start + 4, end).split(',');
-        const data = Object.create(null);
-        for (const pair of pairs) {
-          const equal = pair.indexOf('=');
-          if (equal < 1 || Object.hasOwn(data, pair.slice(0, equal)))
-            throw new ApiError(1400, 'Malformed CQ parameter', 'INVALID_MESSAGE');
-          data[pair.slice(0, equal)] = unescape(pair.slice(equal + 1), true);
-        }
-        segments.push({ type, data });
-        cursor = end + 1;
-      }
+// Decode wire syntax independently of the stricter outbound segment schema.
+export function decodeCQ(input) {
+  const segments = [];
+  let cursor = 0;
+  while (cursor < input.length) {
+    const start = input.indexOf('[CQ:', cursor);
+    if (start < 0) { segments.push({ type: 'text', data: { text: unescape(input.slice(cursor)) } }); break; }
+    if (start > cursor) segments.push({ type: 'text', data: { text: unescape(input.slice(cursor, start)) } });
+    const end = input.indexOf(']', start);
+    if (end < 0) throw new ApiError(1400, 'Unterminated CQ segment', 'INVALID_MESSAGE');
+    const [type, ...pairs] = input.slice(start + 4, end).split(',');
+    const data = Object.create(null);
+    for (const pair of pairs) {
+      const equal = pair.indexOf('=');
+      if (equal < 1 || Object.hasOwn(data, pair.slice(0, equal)))
+        throw new ApiError(1400, 'Malformed CQ parameter', 'INVALID_MESSAGE');
+      data[pair.slice(0, equal)] = unescape(pair.slice(equal + 1), true);
     }
-  } else segments = Array.isArray(input) ? input : [input];
+    if (segments.length >= 256) throw new ApiError(1400, 'Too many CQ segments', 'INVALID_MESSAGE');
+    segments.push({ type, data });
+    cursor = end + 1;
+  }
+  if (segments.length > 256) throw new ApiError(1400, 'Too many CQ segments', 'INVALID_MESSAGE');
+  return segments;
+}
+
+export function parseMessage(input, autoEscape = false) {
+  const segments = typeof input === 'string'
+    ? (autoEscape ? [{ type: 'text', data: { text: input } }] : decodeCQ(input))
+    : (Array.isArray(input) ? input : [input]);
   if (!segments.length || segments.length > 256) throw new ApiError(1400, 'Message must contain 1–256 segments', 'INVALID_MESSAGE');
   const result = segments.map(segment => {
     if (!isObject(segment) || !isObject(segment.data)) throw new ApiError(1400, 'Invalid segment', 'INVALID_MESSAGE');

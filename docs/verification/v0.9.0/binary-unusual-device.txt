@@ -1,0 +1,152 @@
+wrapper.node  152,431,496 bytes
+
+[login symbols]
+   SsoNTLoginEasyLogin                      x4
+   SsoNTLoginEasyLoginUnusualDevice         x2
+   SsoNTLoginPasswordLoginUnusualDevice     x2
+   SsoNTLoginAuthNewDevice                  x2
+   unusualDeviceCheckSig                    x2
+   verifyNewDeviceSig                       x1
+   verifyNewDeviceWithPwd                   x8
+   one_click_succeed_sig                    x4
+   KickNT command                           x1
+
+[unusual-device manager strings]
+      8747930  SendEasyLoginUnusualDeviceRequest
+      8748120  loginUnusualDevice Uin is: {}
+      8748961  trpc.login.ecdh.EcdhService.SsoNTLoginPasswordLoginNewDevice
+      8749993  assertion (cpp_impl) failed: NodeIKernelLoginService::loginUnusualDevice : implementation of IKernelLoginService is not 
+      8857041  verifyNewDeviceWithPwd
+      8857064  NotifyUnusualDeviceVerifyResult
+      8857293  UnusualDeviceMgr 0x12 confirmed uin:{} a1_sig:{} a1_key:{} no_pic_sig:{} tgt_qr:{} one_click_succeed_sig:{}
+      8857401  UnusualDeviceMgr ECDH disabled by server
+      8968553  onUnusualDeviceNeedVerify sig:{} uin:{}
+      8970759  onUnusualDeviceVerifyResult
+      9080131  NotifyUnusualDeviceVerifyResult uin:{} state:{} sig:{} tips:{}
+      9080477  UnusualDeviceMgr 0x12 waiting result:{}
+      9082328  assertion (argc == 1) failed: NodeIKernelLoginService::verifyNewDeviceWithPwd needs 1 arguments
+      9189817  UnusualDeviceMgr::OnWTLoginChannelResponse seq:{} command:{} size:{}
+      9302003  DoOnAuthNewDevice
+      9412582  SendPasswordLoginUnusualDeviceRequest
+      9533264  AuthNewDevice response result:{} msg:{} data:{}
+      9533466  verifyNewDeviceWithPwd not supported in external version!
+      9650784  OnEasyLoginUnusualDevice----result={}
+      9651910  trpc.login.ecdh.EcdhService.SsoNTLoginAuthNewDevice
+      9762525  verifyNewDeviceWithPwd not supported in external version
+     10102860  DecodeAuthNewDeviceResponse failed data:{}
+     10102923  loginUnusualDevice uin {} invaild!!!
+     10103238  UnusualDeviceMgr::StartVerify checkSig:{} uin:{}
+     10103287  UnusualDeviceMgr 0x31 result:{} push_result:{} qr_sig:{} qr_url:{} expire:{} query:{} fail_tips:{}
+     10209118  trpc.login.ecdh.EcdhService.SsoNTLoginPasswordLoginUnusualDevice
+     10434062  DecodeNewDeviceLoginResponse
+     10434793  UnusualDeviceMgr::StartVerify with empty uin, fallback to WTLogin trans uin
+     10436270  assertion (argc == 1) failed: NodeIKernelLoginService::loginUnusualDevice needs 1 arguments
+     10436483  msgUnusualDevice
+     10550041  verifyNewDeviceSig
+     10778112  loginUnusualDevice
+     10892280  UnusualDeviceMgr response with no pending request
+     10892330  UnusualDeviceMgr 0x12 one_click_succeed_sig empty
+     11009274  OnEasyLoginUnusualDevice
+     11009377  OnEasyLoginUnusualDevice a1:{} one_click_succeed_sig:{}
+     11009433  uin {} has no login record loginUnusualDevice login failed!!!
+     11009541  NotifyUnusualDeviceVerifyState
+     11231879  OnConfirmUnusualDeviceFailed, type:{}, error:{}, error_msg:{}
+     11233403  onUnusualDeviceVerifyState
+     11341032  VerifyNewDeviceWithPwd invalid params account:{} pwd:{} sig:{}
+     11341773  UnusualDeviceMgr ignore unmatched seq:{} current:{}
+     11450493  AuthNewDevice with newDeviceVerifySig size {}!
+     11560776  NewDeviceLogin
+     11560803  VerifyNewDeviceWithPwd get salt list:{} cookie:{}
+     11560984  OnConfirmUnusualDeviceFailed
+     11561173  verifyNewDeviceWithPwd account:{} sig:{}
+     11561697  UnusualDeviceMgr ignore stale response
+     11563360  assertion (cpp_impl) failed: NodeIKernelLoginService::verifyNewDeviceWithPwd : implementation of IKernelLoginService is 
+     11675738  EncodeAuthNewDeviceRequest
+     11788171  OnPasswordLoginUnusualDevice
+     11898382  UnusualDeviceLogin
+     11898478  onUnusualDeviceNeedVerify
+     11899995  msgNeedVerifyNewDevice
+     12011518  NotifyUnusualDeviceVerifyState uin:{} state:{} qrcode:{} tips:{}
+     12123981  UnusualDeviceLogin uin {} are in invaild status!!!
+     12237432  VerifyNewDeviceWithPwd
+     12237455  AuthNewDevice rsp error:{} msg:{} sig:{}
+     12238249  trpc.login.ecdh.EcdhService.SsoNTLoginEasyLoginUnusualDevice
+     12239452  ../../djinni_interface/desktop_qq/interface/nodejs/NodeIVerifyNewDeviceCallback.cpp
+     13310870  NSt2Cr10__function6__funcIZN2nt5login13PasswordNTMgr22VerifyNewDeviceWithPwdERNS3_9LoginHeadERKNS2_7wrapper18NewDeviceVe
+     13310990  rifyReqERKNS_8functionIFviRKNS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEERKNS7_18NewDeviceVerifyRspEEEEE3$_
+     13311171  ZN2nt5login13PasswordNTMgr22VerifyNewDeviceWithPwdERNS0_9LoginHeadERKNS_7wrapper18NewDeviceVerifyReqERKNSt2Cr8functionIF
+     13311291  viRKNS8_12basic_stringIcNS8_11char_traitsIcEENS8_9allocatorIcEEEERKNS4_18NewDeviceVerifyRspEEEEE3$_0
+     13311392  NSt2Cr10__function6__funcIZN2nt5login13PasswordNTMgr13AuthNewDeviceERNS3_9LoginHeadERKNS2_7wrapper18NewDeviceVerifyReqER
+     13311512  KNS3_8RandSaltERKNS_8functionIFviRKNS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEERKNS7_18NewDeviceVerifyRspE
+     13311722  ZN2nt5login13PasswordNTMgr13AuthNewDeviceERNS0_9LoginHeadERKNS_7wrapper18NewDeviceVerifyReqERKNS0_8RandSaltERKNSt2Cr8fun
+     13311842  ctionIFviRKNSB_12basic_stringIcNSB_11char_traitsIcEENSB_9allocatorIcEEEERKNS4_18NewDeviceVerifyRspEEEEE3$_1
+     13315906  NSt2Cr10__function6__funcIZN2nt5login12LoginService24OnEasyLoginUnusualDeviceEPNS3_18QRCodeLoginRequestEmNS_6vectorIhNS_
+     13316099  ZN2nt5login12LoginService24OnEasyLoginUnusualDeviceEPNS0_18QRCodeLoginRequestEmNSt2Cr6vectorIhNS4_9allocatorIhEEEES8_E4$
+     13316223  NSt2Cr10__function6__funcIZN2nt5login12LoginService18loginUnusualDeviceERKNS2_7wrapper9LoginInfoERKNS_10shared_ptrINS5_1
+     13316416  ZN2nt5login12LoginService18loginUnusualDeviceERKNS_7wrapper9LoginInfoERKNSt2Cr10shared_ptrINS2_14ILoginCallbackEEEE4$_14
+     13320739  NSt2Cr10__function6__funcIZN2nt5login12LoginService22verifyNewDeviceWithPwdERKNS2_7wrapper18NewDeviceVerifyReqERKNS_10sh
+     13320859  ared_ptrINS5_24IVerifyNewDeviceCallbackEEEE4$_26NS_9allocatorISE_EEFviRKNS_12basic_stringIcNS_11char_traitsIcEENSF_IcEEE
+     13320979  ERKNS5_18NewDeviceVerifyRspEEEE
+     13321011  ZN2nt5login12LoginService22verifyNewDeviceWithPwdERKNS_7wrapper18NewDeviceVerifyReqERKNSt2Cr10shared_ptrINS2_24IVerifyNe
+     13321156  NSt2Cr10__function6__funcIZN2nt5login12LoginService23GetUnusualDeviceManagerEvE4$_27NS_9allocatorIS5_EEFvRKNS2_7wrapper2
+     13321276  2UnusualDeviceVerifyRspEEEE
+     13321304  ZN2nt5login12LoginService23GetUnusualDeviceManagerEvE4$_27
+     13321483  5UnusualDeviceVerifyResultEEEE
+     13323742  NSt2Cr10__function6__baseIFviRKNS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEERKN2nt7wrapper18NewDeviceVerify
+     13323870  NSt2Cr20__shared_ptr_emplaceIN2nt5login16UnusualDeviceMgrENS_9allocatorIS3_EEEE
+     13323950  NSt2Cr10__function6__baseIFvRKN2nt7wrapper22UnusualDeviceVerifyRspEEEE
+     13324021  NSt2Cr10__function6__baseIFvRKN2nt7wrapper25UnusualDeviceVerifyResultEEEE
+     13335861  N2nt5login16UnusualDeviceMgrE
+     13335891  NSt2Cr10__function6__funcIZN2nt5login16UnusualDeviceMgr18SendPollingRequestEvE3$_2NS_9allocatorIS5_EEFvvEEE
+     13335999  ZN2nt5login16UnusualDeviceMgr18SendPollingRequestEvE3$_2
+     13336056  NSt2Cr10__function6__funcIZN2nt5login16UnusualDeviceMgr19SendQRCode31RequestERKNS_6vectorIhNS_9allocatorIhEEEEE3$_3NS6_I
+     13336188  ZN2nt5login16UnusualDeviceMgr19SendQRCode31RequestERKNSt2Cr6vectorIhNS2_9allocatorIhEEEEE3$_3
+     13336282  NSt2Cr23enable_shared_from_thisIN2nt5login16UnusualDeviceMgrEEE
+     13336346  NSt2Cr20__shared_ptr_emplaceIN2nt5login16UnusualDeviceMgr13VerifyContextENS_9allocatorIS4_EEEE
+     13493941  NSt2Cr20__shared_ptr_emplaceI28NodeIVerifyNewDeviceCallbackNS_9allocatorIS1_EEEE
+     13495708  28NodeIVerifyNewDeviceCallback
+     13495739  N2nt7wrapper24IVerifyNewDeviceCallbackE
+     13495779  NSt2Cr23enable_shared_from_thisI28NodeIVerifyNewDeviceCallbackEE
+
+manager strings naming a QR lifetime: x2
+
+wrapper.node  113,273,952 bytes
+
+[login symbols]
+   SsoNTLoginEasyLogin                      x4
+   SsoNTLoginEasyLoginUnusualDevice         x2
+   SsoNTLoginPasswordLoginUnusualDevice     x2
+   SsoNTLoginAuthNewDevice                  x0
+   unusualDeviceCheckSig                    x1
+   verifyNewDeviceSig                       x0
+   verifyNewDeviceWithPwd                   x0
+   one_click_succeed_sig                    x0
+   KickNT command                           x1
+
+[unusual-device manager strings]
+     10529481  SendEasyLoginUnusualDeviceRequest
+     10529667  loginUnusualDevice Uin is: {}
+     10530862  assertion (cpp_impl) failed: NodeIKernelLoginService::loginUnusualDevice : implementation of IKernelLoginService is not 
+     10588272  trpc.login.ecdh.EcdhService.SsoNTLoginPasswordLoginNewDevice
+     10995210  SendPasswordLoginUnusualDeviceRequest
+     11160210  OnEasyLoginUnusualDevice----result={}
+     11473986  loginUnusualDevice uin {} invaild!!!
+     11609029  trpc.login.ecdh.EcdhService.SsoNTLoginPasswordLoginUnusualDevice
+     11706067  DecodeNewDeviceLoginResponse
+     11707364  assertion (argc == 1) failed: NodeIKernelLoginService::loginUnusualDevice needs 1 arguments
+     11950580  loginUnusualDevice
+     12109375  OnEasyLoginUnusualDevice
+     12109478  uin {} has no login record loginUnusualDevice login failed!!!
+     12267498  OnConfirmUnusualDeviceFailed, type:{}, error:{}, error_msg:{}
+     12495213  NewDeviceLogin
+     12495342  OnConfirmUnusualDeviceFailed
+     12653400  OnPasswordLoginUnusualDevice
+     12729266  UnusualDeviceLogin
+     12886343  UnusualDeviceLogin uin {} are in invaild status!!!
+     13025287  trpc.login.ecdh.EcdhService.SsoNTLoginEasyLoginUnusualDevice
+     14064383  NSt2Cr10__function6__funcIZN2nt5login12LoginService24OnEasyLoginUnusualDeviceEPNS3_18QRCodeLoginRequestEmNS_6vectorIhNS_
+     14064573  ZN2nt5login12LoginService24OnEasyLoginUnusualDeviceEPNS0_18QRCodeLoginRequestEmNSt2Cr6vectorIhNS4_9allocatorIhEEEEE4$_11
+     14064694  NSt2Cr10__function6__funcIZN2nt5login12LoginService18loginUnusualDeviceERKNS2_7wrapper9LoginInfoERKNS_10shared_ptrINS5_1
+     14064887  ZN2nt5login12LoginService18loginUnusualDeviceERKNS_7wrapper9LoginInfoERKNSt2Cr10shared_ptrINS2_14ILoginCallbackEEEE4$_12
+
+manager strings naming a QR lifetime: x0

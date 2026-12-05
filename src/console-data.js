@@ -10,11 +10,11 @@ export function sourceConfig(root, file) {
     if (existsSync(join(root, 'config.local.json'))) file = 'config.local.json';
     else if (locals.length === 1) file = locals[0];
     else if (locals.length > 1) throw Error('Multiple accounts; pass --config <file>');
-    else file = 'config.mock.json';
+    else throw Error('No Acidify configuration found; pass --config <file>');
   }
   const path = resolve(root, file);
   const c = JSON.parse(readFileSync(path, 'utf8'));
-  if (!['acidify', 'mock'].includes(c.backend) || !/^\d{1,20}$/.test(String(c.account)) ||
+  if (c.backend !== 'acidify' || !/^\d{1,20}$/.test(String(c.account)) ||
     (c.dataDir !== undefined && (typeof c.dataDir !== 'string' || !c.dataDir.trim()))) throw Error('Invalid console config');
   let localWsPort=null;
   try { const u=new URL(c.reverseWs?.url); if (['ws:','wss:'].includes(u.protocol)&&u.hostname==='127.0.0.1'&&!u.username&&!u.password) localWsPort=Number(u.port||(u.protocol==='wss:'?443:80)); } catch {}
@@ -59,16 +59,23 @@ function observerLog(source, now) {
 // from "wrote its final snapshot and exited".
 const trafficFreshMs = 30000;
 export function observation(source, now) {
-  if (source.backend === 'mock') return { state: 'mock', at: null };
   const fromLog = observerLog(source, now);
   if (fromLog.state !== 'unknown') return fromLog;
   try {
     const { mtimeMs } = statSync(join(source.dir, 'traffic.json'));
-    if (now - mtimeMs > trafficFreshMs) return { state: 'unknown', at: Math.floor(mtimeMs) };
     let offlineAt = 0;
     try { offlineAt = Number(JSON.parse(readFileSync(join(source.dir, 'last-offline.json'), 'utf8')).time) * 1000; }
     catch { /* no session has ended yet */ }
-    const ended = Number.isFinite(offlineAt) && offlineAt > 0 && Math.abs(mtimeMs - offlineAt) < 5000;
+    const hasEnd = Number.isFinite(offlineAt) && offlineAt > 0;
+    if (now - mtimeMs > trafficFreshMs) {
+      // The worker stopped writing. If the recorded end is at or after that last
+      // snapshot the session is over; otherwise we merely lost sight of it and
+      // must not claim either state.
+      return hasEnd && offlineAt >= mtimeMs - 1000
+        ? { state: 'offline', at: Math.floor(offlineAt) }
+        : { state: 'unknown', at: Math.floor(mtimeMs) };
+    }
+    const ended = hasEnd && Math.abs(mtimeMs - offlineAt) < 5000;
     return { state: ended ? 'offline' : 'online', at: Math.floor(mtimeMs) };
   } catch { return { state: 'unknown', at: null }; }
 }
@@ -107,4 +114,27 @@ export function snapshot(source, now=Date.now()) {
 export function actionCatalog() {
   return Object.values(operations).map(o=>({name:o.name, mode:o.mutates?'write':'read',
     params:Object.entries(o.spec).map(([name,s])=>({name,required:typeof s==='function'||(!s.optional&&!Object.hasOwn(s,'value'))}))}));
+}
+
+// The QR a human has to scan. The worker writes login-qr.png while a QR exists
+// and removes it on every way out of that state, so the file is the signal; the
+// session snapshot says whether it is a device challenge and how long it can be
+// answered. The desktop app polls this; the gateway asks `/api/desktop` first
+// so that one QR never opens two windows.
+export function qrState(source, now = Date.now()) {
+  const absent = { present: false, since: null, challenge: false, deadline_at: null, image: null };
+  let image;
+  try {
+    image = readFileSync(join(source.dir, 'login-qr.png'));
+    if (!image.length) return absent;
+  } catch { return absent; }
+  let since = null;
+  try { since = Math.floor(statSync(join(source.dir, 'login-qr.png')).mtimeMs); } catch { return absent; }
+  let verification;
+  try { verification = JSON.parse(readFileSync(join(source.dir, 'session-health.json'), 'utf8')).verification; } catch { /* no snapshot yet */ }
+  const deadline = verification?.blocking === true && Number.isFinite(verification.deadline_at) ? verification.deadline_at : null;
+  // A snapshot from an earlier run can still say "blocking"; its deadline cannot be in the future.
+  const live = deadline !== null && deadline > now;
+  return { present: true, since, challenge: live, deadline_at: live ? deadline : null,
+    image: `data:image/png;base64,${image.toString('base64')}` };
 }

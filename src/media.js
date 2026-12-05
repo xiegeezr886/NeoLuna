@@ -1,7 +1,7 @@
 import { realpath, open, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
-import { ApiError } from './util.js';
+import { ApiError, BROWSER_UA } from './util.js';
 
 const invalid = () => new ApiError(1400, 'Media must be a valid supported file inside the configured upload directory, or bounded base64 data', 'INVALID_MEDIA');
 export class MediaFiles {
@@ -61,7 +61,8 @@ export class MediaFiles {
       const url = new URL(value);
       if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') ||
           !['qq.com', 'qq.com.cn', 'qpic.cn', 'gtimg.cn'].some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))) throw invalid();
-      const response = await fetcher(url, { redirect: 'error', signal: controller.signal });
+      const response = await fetcher(url, { redirect: 'error', signal: controller.signal,
+        headers: { 'User-Agent': BROWSER_UA, Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', 'Accept-Language': 'zh-CN,zh;q=0.9' } });
       if (!response.ok || !response.body) throw invalid();
       reader = response.body.getReader(); const chunks = []; let size = 0;
       while (true) {

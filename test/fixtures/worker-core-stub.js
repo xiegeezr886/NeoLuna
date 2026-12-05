@@ -1,6 +1,6 @@
 // Loaded only through test fork options, never through production configuration.
 // Replaces the Bot factory in a dedicated subprocess so lifecycle tests cannot log in.
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import * as core from '@acidify/core';
 
 core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
@@ -51,6 +51,7 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
         handlers.offline({ reason: '设备确认' });
       }
       if (mode === 'offline-query') handlers.offline({ reason: 'private account reason' });
+      if (mode === 'offline-no-text') handlers.offline({ reason: '' });
       return mode === 'features' ? [{ uin: 10002n, nickname: 'fixture', remark: String(approvals) }] : [];
     },
     async sendFriendMessage(_peer, build) {
@@ -66,7 +67,7 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
     },
     async renewSession() {
       if (sendActive) throw new Error('Renewal overlapped an active send');
-      if (mode === 'renewal-verify') {
+      if (mode.startsWith('renewal-verify')) {
         const error = Object.create(core.SessionRenewalException.prototype);
         Object.defineProperties(error, { code: { value: 140022011 }, unusualSig: { value: new Int8Array([1]) } });
         throw error;
@@ -80,8 +81,15 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
       // Records that the worker closed the session instead of dropping the socket.
       if (process.env.NEOLUNA_TEST_OFFLINE_MARKER) writeFileSync(process.env.NEOLUNA_TEST_OFFLINE_MARKER, 'graceful');
     },
-    async login() {
+    async login(queryInterval) {
+      // Records the poll interval of every login call, so a test can assert what
+      // the worker asked the core for without a live account.
+      if (process.env.NEOLUNA_TEST_LOGIN_LOG) appendFileSync(process.env.NEOLUNA_TEST_LOGIN_LOG, `${queryInterval}\n`);
       handlers.qr({ png: new Int8Array([1, 2, 3]) });
+      // The challenge login runs after the session already exists. This mode
+      // simulates a phone that never confirms, so the local deadline decides.
+      if (mode === 'renewal-verify-cancel' && this.isLoggedIn) { handlers.qrState({ state: { name: 'CANCELLED' } }); return; }
+      if (mode === 'renewal-verify-stuck' && this.isLoggedIn) return new Promise(() => {});
       if (mode === 'signer-fail') { await signer.sign('test.command', 1, new Int8Array()); return; }
       if (mode === 'timeout') return new Promise(() => {});
       if (mode === 'expired-race') throw new Error('二维码已过期');
@@ -93,7 +101,11 @@ core.Bot.create = (_app, session, signer, _scope, minLogLevel, logger) => {
       session.uin = 10001n;
       if (mode.startsWith('renewal-')) {
         session.encryptedA1 = new Int8Array([1]);
-        session.credentialsUpdatedAtEpochSeconds = BigInt(Math.floor(Date.now() / 1000) - (mode === 'renewal-during-send' ? 7198 : 7201));
+        // The initial login starts with a stale ticket so maintenance fires at
+        // once; the challenge login returns fresh tickets, like the real core —
+        // except in the "always" mode, which keeps demanding another challenge.
+        const age = this.isLoggedIn && mode !== 'renewal-verify-always' ? 0 : (mode === 'renewal-during-send' ? 7198 : 7201);
+        session.credentialsUpdatedAtEpochSeconds = BigInt(Math.floor(Date.now() / 1000) - age);
       }
       handlers.session({ sessionStore: session });
       const segment = Object.create(core.BotIncomingSegment.Text.prototype);

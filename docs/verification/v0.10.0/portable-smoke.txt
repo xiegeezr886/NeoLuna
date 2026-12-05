@@ -1,0 +1,31 @@
+# Portable build from the final 0.10.0 tree (2026-12-04)
+
+## python scripts/build-portable.py all
+C:\Users\<you>\Documents\NeoLuna\dist\v0.10.0\assets\NeoLuna-v0.10.0-win-x64.zip
+C:\Users\<you>\Documents\NeoLuna\dist\v0.10.0\assets\NeoLuna-v0.10.0-darwin-arm64.tar.gz
+C:\Users\<you>\Documents\NeoLuna\dist\v0.10.0\assets\NeoLuna-v0.10.0-darwin-x64.tar.gz
+C:\Users\<you>\Documents\NeoLuna\dist\v0.10.0\assets\NeoLuna-v0.10.0-linux-arm64.tar.gz
+C:\Users\<you>\Documents\NeoLuna\dist\v0.10.0\assets\NeoLuna-v0.10.0-linux-x64.tar.gz
+
+## python scripts/check-portable.py sums
+ccd26db34aeff0dbada6bf88dd2e4520de350c52086e04ef07ccd827a8e74db6  NeoLuna-v0.10.0-darwin-arm64.tar.gz
+ec82650db6e5c185ff26816f750e6d1fdc2e5e33b1cae843929bbf99ddd02deb  NeoLuna-v0.10.0-darwin-x64.tar.gz
+f75b25a6e0b59e248c5034994552773568a29417a975c248546aa0faacabe4ba  NeoLuna-v0.10.0-linux-arm64.tar.gz
+69d9a52f459a2a3ba14de1225bc7682389df6ad46def5bc3f0ff2755449f82b2  NeoLuna-v0.10.0-linux-x64.tar.gz
+74a3669c905549cbd785dd343abcaeb1f01b0f324837344b0dbabdb0f4016ab1  NeoLuna-v0.10.0-win-x64.zip
+
+## python scripts/check-portable.py smoke win-x64
+Passed: win-x64, v24.23.0, SQLite 3.54.1
+
+## sizes
+NeoLuna-v0.10.0-darwin-arm64.tar.gz  40638130 bytes
+NeoLuna-v0.10.0-darwin-x64.tar.gz  42020773 bytes
+NeoLuna-v0.10.0-linux-arm64.tar.gz  45581919 bytes
+NeoLuna-v0.10.0-linux-x64.tar.gz  45938045 bytes
+NeoLuna-v0.10.0-win-x64.zip  36467408 bytes
+SHA256SUMS.txt  496 bytes
+
+## archive inspection (win-x64.zip)
+config.acidify.example.json: acidify.risk.activeHours = null; acidify.qrAlert = {open, sound, remindMs: 30000}
+package.json keys: name, version, private, type, description, engines, dependencies (no scripts)
+scripts/qr-alert-selftest.mjs shipped; no mock/upstream/demo files; packaged README.md mentions the self-test

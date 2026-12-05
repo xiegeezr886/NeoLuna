@@ -20,7 +20,10 @@ test('Qzone read uses independently supplied keys, fixed HTTPS origin and valida
   const f = fixture('{"code":0,"total":1,"msglist":[{"tid":"t","content":"hello","created_time":1}]}');
   const r = await f.qzone.invoke('get_qzone_msg_list', prepareOperation('get_qzone_msg_list', {}));
   assert.equal(r.msglist[0].content, 'hello'); assert.deepEqual(f.keys, ['qzone.qq.com']);
-  assert.equal(f.calls[0].url.origin, 'https://h5.qzone.qq.com'); assert.equal(f.calls[0].redirect, 'error');
+  assert.equal(f.calls[0].url.origin, 'https://user.qzone.qq.com'); assert.equal(f.calls[0].redirect, 'error');
+  assert.match(f.calls[0].headers['User-Agent'], /Mozilla\/5\.0 .*Chrome\//);
+  assert.equal(f.calls[0].headers['Sec-Fetch-Site'], 'same-origin');
+  assert.equal(f.calls[0].headers.Origin, 'https://user.qzone.qq.com');
   assert.equal(f.calls[0].url.searchParams.get('g_tk'), String(gtk('private-pskey')));
   assert.ok(!JSON.stringify(r).includes('private-'));
   await assert.rejects(fixture('{"code":0}').qzone.invoke('get_qzone_msg_list', { pos: 0, num: 20 }), { code: 'QZONE_READ_FAILED' });
@@ -45,21 +48,21 @@ test('Qzone read failures name a stage and bounded numbers only', async () => {
   const large = await read('{"code":0,"padding":"1234567890"}', { maxBytes: 8 }).catch(e => e);
   assert.equal(large.message, `${prefix} (size 33)`);
 });
-test('Qzone read retries the -10000 legacy route once through user.qzone.qq.com and reports both routes when that fails too', async () => {
+test('Qzone read falls back once to the h5 gateway on -10000 and reports both routes when that fails too', async () => {
   const byOrigin = replies => url => new Response(replies[new URL(url).origin]);
   const list = '{"code":0,"total":0,"msglist":[]}';
-  const retried = fixture(byOrigin({ 'https://h5.qzone.qq.com': '{"code":-10000,"subcode":-2,"message":"private-text"}', 'https://user.qzone.qq.com': list }));
+  const retried = fixture(byOrigin({ 'https://user.qzone.qq.com': '{"code":-10000,"subcode":-2,"message":"private-text"}', 'https://h5.qzone.qq.com': list }));
   assert.deepEqual(await retried.qzone.invoke('get_qzone_msg_list', { pos: 0, num: 20 }), { total: 0, msglist: [] });
   assert.equal(retried.calls.length, 2);
-  assert.equal(retried.calls[1].url.origin, 'https://user.qzone.qq.com');
+  assert.equal(retried.calls[1].url.origin, 'https://h5.qzone.qq.com');
   assert.equal(retried.calls[1].url.pathname, '/proxy/domain/taotao.qq.com/cgi-bin/emotion_cgi_msglist_v6');
   assert.equal(retried.calls[1].headers.Referer, 'https://user.qzone.qq.com/10001');
   assert.deepEqual([...retried.calls[1].url.searchParams.keys()].sort(), [...retried.calls[0].url.searchParams.keys()].sort());
-  const both = fixture(byOrigin({ 'https://h5.qzone.qq.com': '{"code":-10000,"subcode":-2}', 'https://user.qzone.qq.com': '{"code":-3001,"subcode":0,"message":"private-text"}' }));
+  const both = fixture(byOrigin({ 'https://user.qzone.qq.com': '{"code":-10000,"subcode":-2}', 'https://h5.qzone.qq.com': '{"code":-3001,"subcode":0,"message":"private-text"}' }));
   const error = await both.qzone.invoke('get_qzone_msg_list', { pos: 0, num: 20 }).catch(e => e);
   assert.equal(error.code, 'QZONE_READ_FAILED');
-  assert.equal(error.message, 'Qzone list request or response validation failed (legacy code -10000 -2; user code -3001 0)');
-  const other = fixture(byOrigin({ 'https://h5.qzone.qq.com': '{"code":-5,"subcode":0}' }));
+  assert.equal(error.message, 'Qzone list request or response validation failed (user code -10000 -2; h5 code -3001 0)');
+  const other = fixture(byOrigin({ 'https://user.qzone.qq.com': '{"code":-5,"subcode":0}' }));
   assert.equal((await other.qzone.invoke('get_qzone_msg_list', { pos: 0, num: 20 }).catch(e => e)).message, 'Qzone list request or response validation failed (code -5 0)');
   assert.equal(other.calls.length, 1);
 });

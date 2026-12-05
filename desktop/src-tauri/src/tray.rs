@@ -1,0 +1,237 @@
+//! The system tray. Adapted from Axolotl Launcher's `apps/app/src/lightweight_mode.rs`
+//! (GPL-3.0-only; see the frontend's `src/vendor/axolotl/NOTICE.md`): the tray
+//! is built with `TrayIconBuilder::with_id`, its menu is rebuilt through a
+//! generation counter and a 50 ms debounce, and a left click shows the window.
+//! The Minecraft instances are gone; in their place are the QR window and the
+//! three tray preferences.
+
+use std::{sync::Mutex, time::Duration};
+
+use tauri::{
+    AppHandle, Manager,
+    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+};
+
+use crate::shell;
+
+const TRAY_ID: &str = "main";
+
+struct TrayLabels {
+    show: &'static str,
+    hide: &'static str,
+    qr: &'static str,
+    close_to_tray: &'static str,
+    minimize_to_tray: &'static str,
+    qr_sound: &'static str,
+    quit: &'static str,
+}
+
+fn tray_labels(locale: &str) -> TrayLabels {
+    if locale == "zh-CN" {
+        TrayLabels {
+            show: "显示 NeoLuna 控制台",
+            hide: "隐藏到托盘",
+            qr: "显示二维码",
+            close_to_tray: "关闭窗口时最小化到托盘",
+            minimize_to_tray: "最小化时收进托盘",
+            qr_sound: "二维码出现时响铃",
+            quit: "退出",
+        }
+    } else if locale == "zh-TW" {
+        TrayLabels {
+            show: "顯示 NeoLuna 主控台",
+            hide: "隱藏到系統匣",
+            qr: "顯示 QR 碼",
+            close_to_tray: "關閉視窗時最小化到系統匣",
+            minimize_to_tray: "最小化時收進系統匣",
+            qr_sound: "QR 碼出現時響鈴",
+            quit: "結束",
+        }
+    } else {
+        TrayLabels {
+            show: "Show the NeoLuna console",
+            hide: "Hide to tray",
+            qr: "Show the QR code",
+            close_to_tray: "Close to the tray",
+            minimize_to_tray: "Minimize to the tray",
+            qr_sound: "Ring when a QR code appears",
+            quit: "Quit",
+        }
+    }
+}
+
+/// The three languages the pages have, chosen the same way (`src/i18n.ts`).
+fn language() -> String {
+    let locale = sys_locale::get_locale()
+        .unwrap_or_default()
+        .to_lowercase()
+        .replace('_', "-");
+    if locale.starts_with("zh") {
+        if ["zh-tw", "zh-hk", "zh-mo", "zh-hant"]
+            .iter()
+            .any(|prefix| locale.starts_with(prefix))
+        {
+            "zh-TW".to_string()
+        } else {
+            "zh-CN".to_string()
+        }
+    } else {
+        String::new()
+    }
+}
+
+/// Counts rebuild requests so that a burst of them costs one rebuild.
+#[derive(Default)]
+pub struct TrayUpdate(Mutex<u64>);
+
+pub fn schedule_tray_menu_update(app: &AppHandle) {
+    let generation = {
+        let state = app.state::<TrayUpdate>();
+        let Ok(mut generation) = state.0.lock() else {
+            return;
+        };
+        *generation = generation.wrapping_add(1);
+        *generation
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        {
+            let state = app.state::<TrayUpdate>();
+            let Ok(current) = state.0.lock() else {
+                return;
+            };
+            if *current != generation {
+                return;
+            }
+        }
+        if let Err(error) = rebuild_tray_menu(&app) {
+            log::warn!("Failed to update tray menu: {error}");
+        }
+    });
+}
+
+fn rebuild_tray_menu(app: &AppHandle) -> Result<(), String> {
+    let labels = tray_labels(&language());
+    let settings = app.state::<shell::Desktop>().settings.get();
+    let qr_present = shell::qr_present(app);
+    let show =
+        MenuItem::with_id(app, "show", labels.show, true, None::<&str>).map_err(|error| error.to_string())?;
+    let hide = MenuItem::with_id(app, "hide", labels.hide, shell::main_visible(app), None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let close_to_tray = CheckMenuItem::with_id(
+        app,
+        "close-to-tray",
+        labels.close_to_tray,
+        true,
+        settings.close_to_tray,
+        None::<&str>,
+    )
+    .map_err(|error| error.to_string())?;
+    let minimize_to_tray = CheckMenuItem::with_id(
+        app,
+        "minimize-to-tray",
+        labels.minimize_to_tray,
+        true,
+        settings.minimize_to_tray,
+        None::<&str>,
+    )
+    .map_err(|error| error.to_string())?;
+    let qr_sound = CheckMenuItem::with_id(app, "qr-sound", labels.qr_sound, true, settings.qr_sound, None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let quit =
+        MenuItem::with_id(app, "quit", labels.quit, true, None::<&str>).map_err(|error| error.to_string())?;
+    let qr = MenuItem::with_id(app, "qr", labels.qr, true, None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let first_separator =
+        PredefinedMenuItem::separator(app).map_err(|error| error.to_string())?;
+    let second_separator =
+        PredefinedMenuItem::separator(app).map_err(|error| error.to_string())?;
+    let mut items: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![&show, &hide];
+    if qr_present {
+        // Only while there is one to show.
+        items.push(&qr);
+    }
+    items.extend_from_slice(&[
+        &first_separator,
+        &close_to_tray,
+        &minimize_to_tray,
+        &qr_sound,
+        &second_separator,
+        &quit,
+    ]);
+    let menu = Menu::with_items(app, &items).map_err(|error| error.to_string())?;
+    app.tray_by_id(TRAY_ID)
+        .ok_or_else(|| "Tray icon is unavailable".to_string())?
+        .set_menu(Some(menu))
+        .map_err(|error| error.to_string())
+}
+
+fn handle_menu_event(app: &AppHandle, id: &str) {
+    match id {
+        "show" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = shell::show_main(&app);
+            });
+        }
+        "hide" => shell::hide_main(app),
+        "qr" => shell::show_qr(app),
+        "close-to-tray" => {
+            let desktop = app.state::<shell::Desktop>();
+            let mut settings = desktop.settings.get();
+            settings.close_to_tray = !settings.close_to_tray;
+            desktop.settings.set(settings);
+            schedule_tray_menu_update(app);
+        }
+        "minimize-to-tray" => {
+            let desktop = app.state::<shell::Desktop>();
+            let mut settings = desktop.settings.get();
+            settings.minimize_to_tray = !settings.minimize_to_tray;
+            desktop.settings.set(settings);
+            schedule_tray_menu_update(app);
+        }
+        "qr-sound" => {
+            let desktop = app.state::<shell::Desktop>();
+            let mut settings = desktop.settings.get();
+            settings.qr_sound = !settings.qr_sound;
+            desktop.settings.set(settings);
+            schedule_tray_menu_update(app);
+        }
+        "quit" => shell::exit(app),
+        _ => {}
+    }
+}
+
+pub fn init(app: &AppHandle) {
+    app.manage(TrayUpdate::default());
+    let tray = TrayIconBuilder::with_id(TRAY_ID)
+        .icon(
+            app.default_window_icon()
+                .expect("missing default app icon")
+                .clone(),
+        )
+        .tooltip("NeoLuna")
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| handle_menu_event(app, event.id.as_ref()))
+        .on_tray_icon_event(|tray, event| {
+            if matches!(
+                event,
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+            ) {
+                let app = tray.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = shell::show_main(&app);
+                });
+            }
+        })
+        .build(app)
+        .expect("failed to create system tray");
+    let _tray = tray;
+    schedule_tray_menu_update(app);
+}

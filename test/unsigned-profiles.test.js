@@ -8,6 +8,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import * as core from '@acidify/core';
 import catalog from '../src/backends/command-catalog.json' with { type: 'json' };
+import policy from '../src/backends/signing-policy.json' with { type: 'json' };
+import official from '../src/backends/official-sign-list.json' with { type: 'json' };
 import { inspectUnsignedProfile, resolveUnsignedProfile, verifyCommandCatalog } from '../src/backends/unsigned-profiles.js';
 import { loadConfig, loadSignerConfig } from '../src/config.js';
 import { requestSignature } from '../src/backends/signer.js';
@@ -101,6 +103,48 @@ test('source-reviewed exemptions skip HTTP, while login, client-key, sends and u
   assert.equal(requests, required.length);
 });
 
+test('the pinned official engine list is self-consistent and covers every command the policy requires', () => {
+  const signed = new Set(official.signed);
+  assert.equal(official.protocolVersion, '3.2.35-54395'); assert.equal(official.liveVerified, false);
+  assert.deepEqual(official.lists.map(list => [list.id, ...list.copies.map(copy => copy.commandCount)]), [['A', 98, 98], ['B', 160, 159]]);
+  for (const list of official.lists) for (const copy of list.copies) {
+    assert.equal(new Set(copy.commands).size, copy.commandCount);
+    for (const command of copy.commands) assert.ok(signed.has(command));
+  }
+  assert.equal(signed.size, 167);
+  assert.deepEqual(official.policyCoverage, { platform: 'linux', required: 94, covered: 94, missing: [] });
+  // The scope may never drop a required signature, and each list starts with the trpc.o3 group.
+  for (const command of policy.linux) assert.ok(signed.has(command));
+  assert.deepEqual(official.lists[0].copies[0].commands.slice(0, 5), ['trpc.o3.ecdh_access.EcdhAccess.SsoEstablishShareKey',
+    'trpc.o3.ecdh_access.EcdhAccess.SsoSecureAccess', 'trpc.o3.report.Report.SsoReport',
+    'trpc.o3.ecdh_access.EcdhAccess.SsoSecureA2Access', 'trpc.o3.ecdh_access.EcdhAccess.SsoSecureA2Establish']);
+  for (const command of ['MessageSvc.PbSendMsg', 'OidbSvcTrpcTcp.0x102a_1', 'trpc.login.ecdh.EcdhService.SsoNTLoginRefreshTicket'])
+    assert.ok(signed.has(command));
+  for (const command of ['trpc.qq_new_tech.status_svc.StatusService.UnRegister', 'trpc.qq_new_tech.status_svc.StatusService.Register',
+    'Heartbeat.Alive', 'OidbSvcTrpcTcp.0x9154_1', 'OidbSvcTrpcTcp.0x11c4_100']) assert.ok(!signed.has(command));
+});
+
+test('the official engine list scope is opt-in, bound to its build and reported by preflight', async t => {
+  const s = setup(t), defaultReport = await preflight({ backend: 'acidify', acidify: loadSignerConfig(s.path) });
+  assert.equal(defaultReport.signing_policy.sign_scope, 'ALL_COMMANDS');
+  assert.equal(defaultReport.signing_policy.unknown_command_behavior, 'SIGNATURE_REQUIRED');
+  assert.equal(defaultReport.signing_policy.official_engine_list.applies_to_protocol, false);
+  s.c.signer.signScope = 'OFFICIAL_ENGINE_LIST'; s.save();
+  assert.throws(() => loadSignerConfig(s.path), /requires protocolVersion 3\.2\.35-54395/);
+  s.c.signer.signScope = 'EVERYTHING'; s.save(); assert.throws(() => loadSignerConfig(s.path), /Unknown signer signScope/);
+  s.c.signer.signScope = 'OFFICIAL_ENGINE_LIST';
+  const app = JSON.parse(readFileSync(new URL('../docs/verification/appinfo-linux-54395.json', import.meta.url), 'utf8'));
+  writeFileSync(s.appPath, JSON.stringify(app)); s.c.signer.protocolVersion = app.CurrentVersion; s.save();
+  const config = loadSignerConfig(s.path);
+  assert.equal(config.signer.signScope, 'OFFICIAL_ENGINE_LIST'); assert.equal(config.signer.policyPlatform, 'linux');
+  const report = await preflight({ backend: 'acidify', acidify: config });
+  assert.equal(report.signing_policy.sign_scope, 'OFFICIAL_ENGINE_LIST');
+  assert.equal(report.signing_policy.unknown_command_behavior, 'UNSIGNED_UNLESS_IN_OFFICIAL_ENGINE_LIST');
+  assert.equal(report.signing_policy.official_engine_list.applies_to_protocol, true);
+  assert.equal(report.signing_policy.official_engine_list.live_verified, false);
+  assert.ok(report.checks.includes('official_engine_list_scope'));
+});
+
 test('gateway config uses the same profile binding as the independent signer config', t => {
   const s = setup(t, 'linux-46494-basic', core.AppInfo.Bundled.Linux_46494);
   const gateway = { backend: 'acidify', account: '10001', dataDir: 'runtime',
@@ -134,4 +178,10 @@ test('offline profile CLI exports a review report, refuses overwrite and rejects
   assert.deepEqual(readFileSync(output), bytes);
   assert.equal((await run()).value.result, 'PROFILE_ARGUMENTS_INVALID');
   assert.equal((await run('--profile', 'missing-profile')).value.result, 'PROFILE_AUDIT_FAILED');
+  const official = await run('--official-list');
+  assert.equal(official.code, 0); assert.equal(official.value.official_engine_list.signed_commands, 167);
+  assert.equal(official.value.official_engine_list.required_commands_covered, 94);
+  assert.equal(official.value.services.find(s => s.service === 'FetchClientKey').decision, 'SIGNATURE_REQUIRED');
+  assert.equal(official.value.services.find(s => s.service === 'Alive').decision, 'UNSIGNED_BY_OFFICIAL_ENGINE_LIST');
+  assert.equal((await run('--list', '--official-list')).value.result, 'PROFILE_ARGUMENTS_INVALID');
 });

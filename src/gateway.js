@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import WebSocket from 'ws';
 import { Actions } from './actions.js';
+import { messageSender } from './message-sender.js';
 import { cqString } from './message.js';
 import { ApiError, failed, json, now, safeNumber } from './util.js';
 import { ScriptActions } from './scripts.js';
@@ -18,16 +19,15 @@ export class Gateway extends EventEmitter {
       try {
         ref = { ...ref, message: ref.message.map(segment => {
           if (segment.type !== 'neoluna_reply') return segment;
-          const id = this.store.findMessage(ref.scene, ref.peer, segment.data.sequence, segment.data.sender);
+          const id = this.store.findMessage(ref.scene, ref.peer, segment.data.sequence, segment.data.sender, segment.data.time);
           return id ? { type: 'reply', data: { id: String(id) } } : segment;
         }) };
         if (String(ref.sender) === config.account) { this.store.saveMessage(ref); return; }
         this.store.receive(ref, id => ({ time: safeNumber(ref.time, 'time'), self_id: safeNumber(config.account),
           post_type: 'message', message_type: ref.scene, sub_type: ref.scene === 'private' ? 'friend' : 'normal',
           message_id: id, user_id: safeNumber(ref.sender), message: ref.message, raw_message: cqString(ref.message), font: 0,
-          sender: { user_id: safeNumber(ref.sender), nickname: ref.nickname ?? '', sex: 'unknown', age: 0 },
-          ...(ref.scene === 'group' ? { group_id: safeNumber(ref.peer), anonymous: null } : {}),
-          ...(backend.kind === 'mock' ? { neoluna: { simulated: true } } : {}) }));
+          sender: messageSender(ref),
+          ...(ref.scene === 'group' ? { group_id: safeNumber(ref.peer), anonymous: null } : {}) }));
         void this.flush();
       } catch (error) { this.fault('EVENT_NOT_STORED', error); }
     };

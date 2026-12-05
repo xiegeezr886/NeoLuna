@@ -32,7 +32,7 @@ OneBot 连接可以继续接收本地状态查询和心跳；OneBot 重连不会
 
 ## 本地风险策略拒绝
 
-`acidify.risk` 在调用核心之前拒绝请求，属于“未发送”，不会进入未知结果路径，也不消耗 `acidify.safety` 的额度：
+`acidify.risk` 在调用核心之前拒绝请求，属于“未发送”，不会进入未知结果路径，也不消耗 `acidify.safety` 的额度。**2026-12-05 起这些拒绝默认都不会出现**：`acidify.risk` 默认关闭，`acidify.safety` 的额度（`LOGIN_COOLDOWN`、`LOGIN_BUDGET`、`LOCAL_RATE_LIMIT`、`DUPLICATE_ACTION`、`MUTATION_COOLDOWN`）默认全为 `0`。下表只在相应策略被显式开启时适用。
 
 | 错误码 | retcode | 含义 |
 | --- | --- | --- |
