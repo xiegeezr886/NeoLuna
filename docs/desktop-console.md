@@ -150,7 +150,7 @@ pnpm check:desktop     # 需要先构建出 exe
 
 另外三处不依赖窗口的检查：`cargo test`（`desktop/src-tauri`）覆盖 HTTP 解析、二维码状态机、铃声的次数与不阻塞调用方、服务管理与设置；`test/desktop.test.js` 核对 vendored 文件的哈希、capability 范围和页面上的两段纯逻辑（整数倍缩放、三种语言）；`vue-tsc --noEmit` 做类型检查。
 
-2026-12-05 的结果：`cargo test` 21 项通过；自检在发布版和调试版上各通过一次；`pnpm test` 311 项通过、0 失败。记录见 [verification/v0.12.0](verification/v0.12.0/README.md)。
+2026-12-05 的结果：`cargo test` 21 项通过；自检在发布版和调试版上各通过一次。桌面端入库并随 0.13.0 发布时，`pnpm test` 为 325 项通过、0 失败；记录见 [verification/v0.13.0](verification/v0.13.0/README.md)，当时的原始输出仍保留在 [verification/v0.12.0](verification/v0.12.0/README.md)。
 
 ### 实机运行
 

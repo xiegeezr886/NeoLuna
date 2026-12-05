@@ -101,7 +101,7 @@ WSL 侧的 `--check` 快照：[preflight-wsl.json](preflight-wsl.json)。
 "blockers": []
 ```
 
-对比 Windows 侧的 [preflight-verification.json](preflight-verification.json)（`worker_host: "win32"`、`platform_consistent: false`、`blockers: [PLATFORM_MISMATCH]`），这一项是本轮唯一由"待验证"变成"已达成"的。
+对比 Windows 侧的 [preflight-verification.json](../v0.10.0/preflight-verification.json)（`worker_host: "win32"`、`platform_consistent: false`、`blockers: [PLATFORM_MISMATCH]`），这一项是本轮唯一由"待验证"变成"已达成"的。
 
 ### 4.1 部署过程中修掉的两个真问题
 

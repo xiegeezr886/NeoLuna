@@ -89,7 +89,7 @@ c8751c6ed62aeded7fdd29f9784299abdf1444c3c4fd8aed9a688ac1278d7818  NeoLuna-v0.12.
 | Qzone 真实发布/删除/评论 | **未验证**——改动只在单元测试里被检验过，没有在实号上发过说说 |
 | 新请求头能否被服务端接受 | 未验证；`Sec-Fetch-*` 对 CGI 是冗余头，风险低但未实测 |
 | darwin / linux-arm64 / android 归档实跑 | 未验证（只有结构检查） |
-| 续期链路、验证挑战、设备级判定 | 仍按 [v5](../risk-control-route-v5.md) 的口径：未拿到长周期样本 |
+| 续期链路、验证挑战、设备级判定 | 仍按 [v5](../../risk-control-route-v5.md) 的口径：未拿到长周期样本 |
 | 图片下载的新 UA | 未在真实 CDN 上复测 |
 
 ## 5. 与 0.11.0 的关系
@@ -99,6 +99,8 @@ c8751c6ed62aeded7fdd29f9784299abdf1444c3c4fd8aed9a688ac1278d7818  NeoLuna-v0.12.
 ## 6. 桌面控制台（同一版本里的另一项工作）
 
 与请求形态无关，随这一版一起进来：`desktop/`（Tauri 2 + Vue 3，界面和托盘直接使用 Axolotl Launcher 的源码），见[桌面控制台](../../desktop-console.md)。原始输出在 [desktop-console.txt](desktop-console.txt)。
+
+> 追记（0.13.0 时补）：桌面端当时只在本机运行，没有进仓库，也没有随 0.12.0 发布。它正式入库并随 0.13.0 发布，记录见 [v0.13.0](../v0.13.0/README.md)。
 
 ```text
 cargo test（desktop/src-tauri）            21 / 21 pass

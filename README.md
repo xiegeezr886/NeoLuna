@@ -7,7 +7,7 @@
 <p><strong>把机器人接在 QQ 客户端之外。</strong><br>
 为普通 QQ 个人号接入 OneBot v11 的独立网关 · 纯外置、不注入</p>
 
-[![version](https://img.shields.io/badge/version-0.12.0-087dbf?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/commits/main) [![OneBot](https://img.shields.io/badge/OneBot-v11-2757ad?style=flat-square)](https://11.onebot.dev/) [![Node.js](https://img.shields.io/badge/node-%3E%3D24-3c873a?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/en/about/previous-releases) [![QQ 个人号](https://img.shields.io/badge/QQ-%E4%B8%AA%E4%BA%BA%E5%8F%B7-12b7f5?style=flat-square&logo=tencentqq&logoColor=white)](#后端) [![acidify](https://img.shields.io/badge/acidify-%E7%BA%AF%E5%A4%96%E7%BD%AE%20%C2%B7%20%E4%B8%8D%E6%B3%A8%E5%85%A5-475569?style=flat-square)](#后端)
+[![version](https://img.shields.io/badge/version-0.13.0-087dbf?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/commits/main) [![OneBot](https://img.shields.io/badge/OneBot-v11-2757ad?style=flat-square)](https://11.onebot.dev/) [![Node.js](https://img.shields.io/badge/node-%3E%3D24-3c873a?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/en/about/previous-releases) [![QQ 个人号](https://img.shields.io/badge/QQ-%E4%B8%AA%E4%BA%BA%E5%8F%B7-12b7f5?style=flat-square&logo=tencentqq&logoColor=white)](#后端) [![acidify](https://img.shields.io/badge/acidify-%E7%BA%AF%E5%A4%96%E7%BD%AE%20%C2%B7%20%E4%B8%8D%E6%B3%A8%E5%85%A5-475569?style=flat-square)](#后端)
 
 [![GitHub stars](https://img.shields.io/github/stars/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/stargazers) [![GitHub forks](https://img.shields.io/github/forks/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/fork) [![GitHub issues](https://img.shields.io/github/issues/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/issues) [![GitHub last commit](https://img.shields.io/github/last-commit/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/commits/main)
 
@@ -48,7 +48,7 @@
 
 ```text
 Neoluna 状态
-版本: 0.12.0
+版本: 0.13.0
 平台: win32-x64
 运行时长: 5 小时 20 分钟
 ```
@@ -364,8 +364,9 @@ node scripts/probe-signer.js --config config.signer.local.json --fixture data/si
 - `docs/verification/v0.10.0/`：仅保留 Acidify 后端、扫码提醒（技术路线 v5）、便携包的构建与 Windows 烟测，以及完整回归记录。
 - `docs/verification/v0.11.0/`：四个发布目标（Windows / macOS / Linux / Android）、按运行端内嵌签名服务、每个归档独立的 `README.md`，以及 **WSL2 上 `platform_consistent: true` 的实测**与六个归档的校验和。
 - `docs/verification/v0.12.0/`：Qzone 改走 `user.qzone.qq.com` 的 PC 网页 CGI 并补齐浏览器请求头、图片下载共用同一 UA、私有网络允许明文 `ws`，311 条回归与六个归档的校验和，以及 2026-12-05 WSL2 实机会话的下线记录（技术路线 v6）。
+- `docs/verification/v0.13.0/`：第四轮静态分析落地的签名口径（`signScope: OFFICIAL_ENGINE_LIST` 与名单数据）、签名口径台账与 `pnpm report` 对照、桌面控制台入库、worker 启动失败取码修复，以及 325 项回归。
 - `docs/round4-conformance.md`：第四轮静态分析的落点——官方签名引擎自带名单（可选 `signScope` 口径）、没有刷票子系统、五条 `trpc.o3.*`、签名入口自检 flag，以及 8 条差异里哪 7 条改不动。
-- `docs/verification/v0.12.0/round4-signing-scope.md`：本条落地的原始输出（名单提取自检、编目服务判定、回归）。
+- `docs/verification/v0.13.0/round4-signing-scope.md`：本条落地的原始输出（名单提取自检、编目服务判定、回归）。
 - `research/2026-12-01/phase3/`：此前静态证据和接入边界草案；其中“尚未编写”描述的是当时的研究阶段。
 
 > [!NOTE]

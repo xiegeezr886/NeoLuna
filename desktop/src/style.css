@@ -139,6 +139,9 @@ svg{flex-shrink:0}
    top bar keeps free. */
 .window-controls{position:fixed;top:0;right:0;z-index:60;height:64px;margin-right:6px;user-select:none}
 .window-controls::before{content:"";flex:none;width:1px;height:20px;margin-right:8px;background:var(--color-divider)}
+/* The three buttons read the same at rest — the close one is not red until it is
+   under the pointer, which its own hover fill takes care of. */
+.window-controls .close-button{color:var(--color-text-default)!important}
 .drag-strip{position:fixed;inset:0 0 auto 0;z-index:45;display:flex;align-items:center;justify-content:flex-end;height:64px;padding-right:164px;user-select:none}
 
 /* Scroll bars: a slim rounded thumb on a transparent track, in the page's
