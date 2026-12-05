@@ -22,6 +22,19 @@ SQLite 以只读方式打开，缺库与读取故障不显示为零流量。在�
 
 服务只提供构建目录中的 `index.html`、`assets/app.js`、`assets/index.css`、`logo.png`、`favicon.svg` 和 `LICENSE.txt`。这六个文件都应存在，启动时全部载入内存，入口脚本和样式的文件名固定。目录中的其他文件（源映射、配置、相邻数据）不会被提供。前端沿用同源只读接口（`/api/overview`、`/api/actions`、`/api/check`，请求头 `X-NeoLuna-Console: 1`）和账号数据范围。
 
+## 页面上的版本号从哪来
+
+侧栏底部与「关于这个界面」显示的版本号，是**构建时写进前端包的常量**（`__NEOLUNA_VERSION__`）：`data/console-ui/vite.config.mjs` 在构建时读仓库根的 `package.json`。前端源码与构建产物不在本仓库里（`data/` 已被忽略；界面基于 SnowLuma WebUI 的源码可见许可修改）。
+
+所以改 `package.json` 的版本号**不会**自动改变页面上的数字，升级版本时要多走两步：
+
+```powershell
+cd data/console-ui
+pnpm build        # 重新写入 __NEOLUNA_VERSION__
+```
+
+然后重启控制台服务——六个文件在启动时就被读进内存，只刷新浏览器不够。0.13.0 就是这么补上的：在那之前 `package.json` 已经是 0.13.0，页面还停在 `v0.11.0`。如果页面跑在[桌面控制台](desktop-console.md)的窗口里，它同样是这个页面，重载窗口即可。
+
 ## 桌面控制台与二维码
 
 [桌面控制台](desktop-console.md)（`desktop/`，Vue 3 + Tauri 2）把这个页面整个装进一个窗口，窗口可以收进系统托盘。它的主窗口是整体导航到 `http://127.0.0.1:6712/`，不是在页面里套一个框架：服务拒绝被嵌入，而且页面在窗口里是远程页面，调不到桌面程序自己的任何接口。窗口发起的导航带 `Sec-Fetch-Site: none`，服务的拒绝规则没有为它改动（2026-12-05 实测）。

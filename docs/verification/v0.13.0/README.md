@@ -14,6 +14,7 @@
 | 签名诊断 | 探针输出 `signature_bytes`/`token_bytes`/`extra_bytes` 与 `signer_context`：固定模块在裸 `dlopen` 下不建签名上下文，非空即标 `UNEXPECTED_TOKEN_OR_EXTRA` | `src/signer-probe.js` |
 | 桌面控制台 | Tauri 2 + Vue 3，vendored Axolotl Launcher（GPL-3.0-only，`NOTICE.md` 登记 15 条未改动文件的 SHA-256 与改编文件），托盘、二维码窗口、自带控制台服务；`desktop/` 有自己的 `.gitignore` | `desktop/`、`test/desktop.test.js`、`scripts/desktop-selftest.mjs`、`docs/desktop-console.md` |
 | 公开仓库整理 | 真实账号、路径里的用户名换成占位符；本机抓取物（浏览器配置目录、会话导出、含访问码的脚本）写入 `.gitignore` | 见提交 `07e999e` 与 `.gitignore` |
+| 便携包 | `scripts/build-portable.py` 的正向文件清单补上第四轮新增的 `src/backends/official-sign-list.json` 与 `src/signing-scope.js`（缺前者会让归档里的 `src/cli.js` 一启动就 `ERR_MODULE_NOT_FOUND`）；并新增构建期校验：暂存目录里每个相对 import 都必须能在包内解析，否则构建直接失败并点名缺哪个文件 | `scripts/build-portable.py` |
 
 ## 2 验证
 
@@ -43,13 +44,25 @@ effective_unsigned_commands 9      network_started false
 
 这一轮的原始输出另存为 [round4-signing-scope.md](round4-signing-scope.md)（名单提取自检、编目服务判定、`--check` 端到端、桌面三项修复的来龙去脉）。
 
+六个便携包在本机构建并校验（Node 运行时取自 `dist/cache` 里已校验过的归档）：
+
+```text
+build linux-x64     → dist/v0.13.0/assets/NeoLuna-v0.13.0-linux-x64.tar.gz
+check smoke  linux-x64   Passed: linux-x64, v24.23.0, SQLite 3.54.1
+verify win-x64 / darwin-arm64 / darwin-x64 / linux-arm64 / android-arm64
+                     → Verified: <target>, NeoLuna-v0.13.0-<target>
+```
+
+`smoke` 需要在本机原生执行，所以只有 linux-x64 真正跑起来过；其余五个只做结构校验（与 CI 里 ubuntu/macos/windows runner 各自的原生 smoke 互补）。
+
 ## 3 未验证（不宣称）
 
 | 项 | 状态 |
 | --- | --- |
 | `OFFICIAL_ENGINE_LIST` 在实号上的效果 | **未验证**：没有登录，也没有抓包；那 50 条在官方名单外的指令是否真的可以不带签名，仍只有静态证据 |
 | 名单的消费点 | 未定位：名单在 54395 里被建成 `unordered_set<std::string>` 后从未被查询，模块内唯一的字符串成员测试发生在有序集合上（见 `docs/round4-conformance.md` §3） |
-| 便携包 | 本版**没有重建**：`packaging/readme/*.md` 用 `{{VERSION}}` 模板，归档与校验和仍是 0.12.0 的运行产物 |
+| 便携包 | 本机六个归档都已构建并校验（见 §2），但**归档本身没有在 macOS / Windows / arm64 上真跑过**；CI 打 tag 时才会在各平台 runner 上做原生 smoke |
+| 网页控制台 | 页面版本号是构建时写死的常量，`data/console-ui` 不在仓库里；本版重建前端并重启控制台服务后显示 0.13.0，过程见 [网页控制台](../../web-console.md#页面上的版本号从哪来) |
 | 桌面端 | 本版**没有重跑** `cargo test` 与 `pnpm check:desktop`（需要 Rust 工具链与真实窗口）；数字引用自 0.12.0 的记录 |
 | 签名服务实机 | 探针的新字段只在回环夹具上跑过；真实签名服务的取值未采集 |
 

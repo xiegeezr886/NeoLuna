@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -67,9 +68,9 @@ examples/custom-actions.mjs scripts/doctor.js scripts/export-appinfo.js scripts/
 src/account-safety.js src/actions.js src/builtin-commands.js src/cli.js src/config.js src/device-name.js src/gateway.js
 src/instance-lock.js src/media.js src/message-sender.js src/message.js src/offline-history.js src/operations.js
 src/preflight.js src/protocol-events.js src/qr-alert.js src/qzone.js src/read-budget.js src/read-cache.js src/risk-control.js
-src/script-worker.js src/scripts.js src/session-renewal.js src/store.js src/traffic.js src/util.js src/verification-lane.js src/version.js
+src/script-worker.js src/scripts.js src/session-renewal.js src/signing-scope.js src/store.js src/traffic.js src/util.js src/verification-lane.js src/version.js
 src/backends/acidify-adapter.js src/backends/acidify-worker.js src/backends/acidify.js src/backends/command-catalog.json
-src/backends/core-diagnostics.js src/backends/login-errors.js src/backends/signer-errors.js
+src/backends/core-diagnostics.js src/backends/login-errors.js src/backends/official-sign-list.json src/backends/signer-errors.js
 src/backends/signer.js src/backends/signing-policy.js src/backends/signing-policy.json src/backends/unsigned-profiles.js
 docs/licenses/NOTICE.md docs/licenses/acidify-GPL-3.0.txt
 signer/server.py signer/check_ready.py signer/test_server.py signer/native.c signer/install.sh signer/neoluna-signer.service signer/LICENSE
@@ -94,6 +95,36 @@ def stage_signer_module(stage, target):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SIGNER_MODULE_DIR / name, dest)
     return True
+
+
+def verify_imports(stage):
+    """Every relative import inside the staged modules must resolve inside the archive.
+
+    The positive list is easy to forget when a new module lands: the first sign is a
+    packaged app that dies with ERR_MODULE_NOT_FOUND before it prints anything. Fail
+    the build here instead, naming the file that is missing from FILES.
+    """
+    import_re = re.compile(r'''(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.[^'"]*)['"]''')
+    missing = {}
+    for path in sorted(stage.rglob('*')):
+        if path.suffix not in {'.js', '.mjs'} or not path.is_file():
+            continue
+        if 'node_modules' in path.parts:
+            continue
+        text = path.read_text(encoding='utf-8', errors='replace')
+        for spec in import_re.findall(text):
+            base = (path.parent / spec).resolve()
+            candidates = [base, base.with_name(base.name + '.js'), base.with_name(base.name + '.json'),
+                          base / 'index.js']
+            if not any(candidate.is_file() and stage in candidate.parents for candidate in candidates):
+                key = os.path.relpath(str(base), str(stage)) if str(base).startswith(str(stage)) else str(base)
+                missing.setdefault(key, set()).add(os.path.relpath(str(path), str(stage)))
+    if missing:
+        lines = ['staged app imports files that are not packaged:']
+        for key in sorted(missing):
+            lines.append(f'  {key}  <- {", ".join(sorted(missing[key]))}')
+        lines.append('Add them to FILES in scripts/build-portable.py.')
+        raise SystemExit('\n'.join(lines))
 
 
 def stage_readme(stage, target, version):
@@ -160,6 +191,8 @@ def stage_app(stage, target, version):
             'x86_64 glibc shared object. Run the signer on an x86_64 Linux host (native, WSL2, or a\n'
             'bridged VM) and point acidify.signer.url at it. To build the module there, use\n'
             'scripts/extract-signer-module.py with an official package you already have.\n', encoding='utf-8')
+    # Last step of staging: nothing else writes modules into the archive after this.
+    verify_imports(stage)
 
 
 def build(target):
