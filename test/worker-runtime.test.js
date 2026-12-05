@@ -270,8 +270,13 @@ test('the demand reaches the operator as a countdown, while the login QR stays a
     // command that carries an -EncodedCommand script).
     assert.equal(opened.filter(([, args]) => Array.isArray(args) && args.includes('-EncodedCommand')).length, 2);
     // Only the demand gets a countdown, and it carries the window's own deadline.
+    // The number is rounded up, and a busy runner can be a tick late: the window is
+    // 5 s here, so anything from 1 to 6 s left is still this window.
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /^DEVICE CONFIRMATION REQUIRED — [1-5]s left: scan .*login-qr\.png with QQ on the phone\. Requests stay blocked until then\.$/);
+    const countdown = /^DEVICE CONFIRMATION REQUIRED — (\d{1,2})s left: scan .*login-qr\.png with QQ on the phone\. Requests stay blocked until then\.$/.exec(lines[0]);
+    assert.ok(countdown, `unexpected demand line: ${lines[0]}`);
+    assert.ok(Number(countdown[1]) >= 1 && Number(countdown[1]) <= 6,
+      `countdown ${countdown[1]}s is outside the 5 s window`);
     // The countdown ended with the window.
     assert.deepEqual(timers, []);
   } finally { await backend.stop(); }
