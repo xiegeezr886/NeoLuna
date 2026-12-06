@@ -4,13 +4,14 @@
 
 **结论先行：**
 
-1. 17 条会话记录里 10 次由服务端终止、7 次计划内停止，没有一条能归因到"会话内做了什么"——零请求、零拦截、零心跳失败照样被终止。
-2. 时间上唯一稳定的结构是**"新票产生 → 短时间被终止"**：扫码新票 2.1 / 3.1 分钟，续期新票 7.9 / 14.8 / 21.9 / 86.9 分钟，而复用旧票的会话能活 20.8 / 36 / 56 / 110 分钟。这说明服务端在**登录/换票这一刻**重新评估了设备，之后只是把评估结果执行下去。
+1. 17 条会话记录里 10 次由服务端终止、7 次计划内停止，没有一条能归因到"会话内做了什么"——零请求、零拦截、零心跳失败照样被终止。（§11 补到 20 条：12 次终止、8 次计划内停止。）
+2. 时间上唯一稳定的结构是**"新票产生 → 短时间被终止"**：扫码新票 2.1 / 3.1 分钟，续期新票 7.9 / 14.8 / 21.9 / 86.9 分钟，而复用旧票的会话能活 20.8 / 36 / 56 / 110 分钟。这说明服务端在**登录/换票这一刻**重新评估了设备，之后只是把评估结果执行下去。**（§11 用晚间 8 条被踢样本重算，这个三层排序不再成立；仍成立的是"续期后 44 分钟内终止 4/4"。）**
 3. 评估的输入不是单点，而是"这台设备是不是官方客户端"的一组逐包特征。可静态定位的差异有 8 条（第四轮已列），其中 7 条在 core 与 `wrapper.node` 内；本地唯一还能改、且从未启用过的是**多签 50 条**（`signScope: OFFICIAL_ENGINE_LIST`）。
 4. 12-06 新增了一条本地可见、但此前没有被当成变量的东西：**凭据失效后看门狗在 "down" 状态下每 30–300 秒启动一次网关**。当天共 26 次启动，其中 **7 次真正到达二维码请求**（`messages.sqlite` 的 `diagnostics` 表可逐条核对），5 次无人扫就过期；11:43–12:43 每 5 分钟一次的那批被本地预算挡在发包之前。这不是"改参数"，而是把"被踢 → 重新登录"这个模式反复摆到登录服务面前。
 5. 同日第二轮取证（§7）把"设备档案"落到常量上：`osVer` 写死 `Ubuntu 22.04.4 LTS`、`DeviceInfo` 只有 5 个字段、心跳 10 s/270 s（官方 < 90 s）、SSO 单地址 `msfwifi.3g.qq.com:8080`；而 152 MB 官方模块的字符串层**没有**外挂检测实现——判定不在可读代码里。
 6. 第三轮反汇编（§9）排除了最后一条"本地可产生额外信号"的通道：`libbugly`（腾讯 Bugly NDK）虽然会采集进程 cmdline/maps 并上报，但 `InitBuglyManager` 的唯一调用点不在 `.init_array`，只经 QQ 初始化回调触发；签名器只 `dlopen` + 直调签名入口，**从不初始化它**。模块自检 flag 也不进入签名产物。
 7. 全量反汇编（§10）产物 26.4M 行 / 1.2 GB，确认签名引擎与环境采集被编译进同一个 3.4 MB CFF 分发器（0x68110f8–0x6ebe0e0，修正了"0x68110d0 起"的旧说法），但无法证明签名路径会执行采集。**问题清单因此收敛到 7 条本地实现项**，第一优先是停掉看门狗的重启—索码循环。
+8. 22:15 复算（§11）：晚间新增两次终止（19:44 在线 132.4 分钟、21:36 在线 50.3 分钟），"扫码最短命"的分层被 50.3 分钟那次打掉一半；看门狗从 20:47 起改为读账号安全态、不再每 30–300 秒重启（17 条 hold、20:44 后无自动启动）；签名口径 22:10 起切到 `OFFICIAL_ENGINE_LIST`，但静态上 `wtlogin.*` / `SsoNTLogin*` 属受保护命令、永远附签，这个开关碰不到登录与续期包。
 
 ---
 
@@ -399,13 +400,70 @@ objdump -d -M intel --no-show-raw-insn wrapper.node > /home/Neoluna/wrapper.dis
 
 ---
 
-## 11. 相关文件
+## 11. 晚间复算（2026-12-06 22:15）
 
-- 会话记录：`data/live-2217743445-54395/offline-history.jsonl`（4 条）、WSL `data/live-wsl/offline-history.jsonl`（13 条）
-- 事件日志：WSL `data/live-wsl/gateway.log`（881 行，去噪后 §1.2）、`keepalive.log`（205 行）
-- 结构化证据（第二轮）：WSL `data/live-wsl/messages.sqlite` 的 `diagnostics` 表（44 行，§7.1）、`credentials.sqlite` 的 `sessions.snapshot`（GUID/设备名/票长度，§7.2）
+第一轮停在 15:08。之后又产生了两条会话记录、一次签名口径切换，以及看门狗的节奏改动。本节把新证据并进同一张表，只写被改变的部分。
+
+### 11.1 被踢样本从 6 条到 8 条
+
+WSL 侧 `offline-history.jsonl` 现有 16 条（第一轮 13 条），新增：19:44:47 被踢（在线 132.4 分钟、6 条消息）、21:36:16 被踢（在线 50.3 分钟、3 条消息）、22:10:29 计划内停止（10.3 分钟）。8 次终止按"票在什么时候签发"分组——票在会话开始签发＝新票，会话中途续期＝续期后，票早于会话开始＝旧票：
+
+| 结束 | 在线 | 票龄 | 分组 | 消息 | 类别 |
+| --- | --- | --- | --- | --- | --- |
+| 12-05 14:38:33 | 84.5m | 7.9m | 续期后 | 0 | SESSION_EXPIRED |
+| 12-06 01:38:49 | 130.7m | 21.9m | 续期后 | 6 | SESSION_EXPIRED |
+| 12-06 10:45:02 | 56.0m | 117.2m | 旧票 | 8 | SESSION_EXPIRED |
+| 12-06 11:40:20 | 20.8m | 40.2m | 旧票 | 0 | SESSION_EXPIRED |
+| 12-06 13:29:33 | 31.7m | 14.8m | 续期后 | 0 | SESSION_EXPIRED |
+| 12-06 14:44:38 | 2.1m | 2.2m | 新票 | 2 | **NO_TEXT** |
+| 12-06 19:44:47 | 132.4m | 43.9m | 续期后 | 6 | SESSION_EXPIRED |
+| 12-06 21:36:16 | 50.3m | 50.4m | 新票 | 3 | SESSION_EXPIRED |
+
+分组中位数：新票 **26.2** 分钟（2.1 / 50.3）、旧票 **38.4** 分钟（20.8 / 56.0）、续期后 **18.4** 分钟（7.9 / 14.8 / 21.9 / 43.9）。8 次终止的在线时长中位数 53.2 分钟，变异系数 0.765。
+
+**对 §2 的修正：** "扫码 < 续期 < 旧票"的三层结构在新样本上不成立——新票组出现了 50.3 分钟，旧票组出现了 20.8 分钟，而"最短命"的新票样本（2.1 分钟）恰恰是唯一一次空 push。**还能站住的只有一条：4 次续期后终止全部落在续期后的 44 分钟内。** 若终止与续期无关、只按 2 小时续期周期均匀落点，4 次都落进前 44 分钟的概率是 `(44/120)^4 ≈ 1.8%`。这是目前最强的"换票即重评估"证据，但 4 个样本仍是假设。
+
+### 11.2 重启—索码循环已停，但闸门是本地状态
+
+- `keepalive` 从 20:47 起改为读账号安全态：日志里 **17 条** `the safety policy holds the next login until …`，不再每 30–300 秒重启。当天 33 次启动中 **29 次集中在 09:48–15:11**；20:44:59 之后到 22:10:33 之间没有自动启动。
+- 二维码请求：当前日志保留 7 次（13:52、14:36、14:41、15:11、17:29、20:44、22:00），加上被轮转截断的四次（10:59、12:03、12:20、12:37）共 **11 次**。`QR_EXPIRED` 仍只有 4 条（12-05 一次、12-06 三次：12:05、12:22、12:42），说明 15:11 与 17:29 两张码在 120 秒有效期内就被停掉了。
+- **但 22:00:10 的登录发生在本地 hold 窗口内**：21:36 被踢后 keepalive 记的是"hold 到 22:36:16"，而 `AccountSafety.beginLogin()`（`src/account-safety.js:72-73`）在同样状态下会抛 `LOGIN_COOLDOWN`。登录却成功了，说明那一次启动读到的安全态是空的（另一个 `HOME` 或重置过的 `safety.sqlite`）。**密度闸门是本地文件状态，不是不可绕过的约束；手工登录不在看门狗的节奏里。**
+
+### 11.3 签名口径切到 OFFICIAL_ENGINE_LIST，但静态上碰不到登录包
+
+22:10:33 起的会话 `signing.scope = OFFICIAL_ENGINE_LIST`（`session-health.json`），这是 §10.3 第 4 条第一次上实号。静态边界：
+
+- `src/backends/signing-policy.js:26-31` 先判 `isProtectedCommand()`（linux 名单 94 条），命中即签；`wtlogin.login`、`wtlogin.trans_emp`、`trpc.login.ecdh.EcdhService.SsoNTLoginEasyLogin`、`SsoNTLoginRefreshTicket` 都在名单里。
+- 因此 D1（扫码登录）与 D4（续期）的签名**不受 scope 影响**；切到官方名单只改变会话内业务包的签名分布（D3）。
+- 当前会话 `traffic.json` 里 `total: 0`：还没有发出任何业务包，服务端尚未看到任何差异。
+
+**可证伪的预测：** 若下一次终止仍落在新票/续期后的窗口内、且 D3 零请求，则 scope 与本类终止无关；若终止总跟在业务包突发之后，则 D3 参与判定。
+
+### 11.4 §10.3 清单的当下状态
+
+| # | 状态 | 证据 |
+| --- | --- | --- |
+| 1 看门狗循环 | **已执行** | 17 条 hold；20:44 后无自动启动（§11.2） |
+| 2 续期下限 | **已生效** | 22:00 会话 `next_at` = 签发 + 40 分钟；`ttlHint` 把 base 压到 32 分钟、floor 拉回 40 |
+| 3 预算误报 | **已修** | 当天 7 次 `CORE_INIT_FAILED` 全在 11:07–11:19，之后没有 |
+| 4 多签 50 条 | **在试** | 22:10 起；见 §11.3，尚无可见差异 |
+| 5 心跳 10 s/270 s | 不变 | core 调度 |
+| 6 登记包/设备档案 | 不变 | core 常量 |
+| 7 空 push | 已归类 | 14:44:38 那条现在写 `KICKED_NO_TEXT`，仍无原因 |
+
+### 11.5 结论
+
+晚间两条样本没有推翻 §4 的因果模型，但把它的说法收窄了：**判定输入在登录/换票那一刻就交出去了；唯一还稳定的时间结构是"续期后 44 分钟内终止"（4/4），而"新票必短命"只剩一个空 push 样本撑着。** 本地可动的两个变量——登录密度与签名分布——一个已被看门狗按住（且可被手工重置绕过），另一个在静态上碰不到 D1/D4。下一次终止的归因，取决于它跟着"换票"来还是跟着"业务包"来。
+
+---
+
+## 12. 相关文件
+
+- 会话记录：`data/live-2217743445-54395/offline-history.jsonl`（4 条）、WSL `data/live-wsl/offline-history.jsonl`（16 条，§11.1 用到 8 次被踢）
+- 事件日志：WSL `data/live-wsl/gateway.log`（去噪后 §1.2；22:15 的尾部见 §11.2）、`keepalive.log`（33 次启动 / 17 条 hold）、`session-health.json`（`signing.scope`、`renewal.next_at`、`account_safety`）
+- 结构化证据（第二轮）：WSL `data/live-wsl/messages.sqlite` 的 `diagnostics` 表（54 行，§7.1；注意 `time` 单位是**秒**，与 `offline-history.jsonl` 的毫秒不同）、`credentials.sqlite` 的 `sessions.snapshot`（GUID/设备名/票长度，§7.2）
 - 诊断输出：`node scripts/session-report.js --data data/live-wsl`
-- 代码：`src/backends/acidify-worker.js`（登录/续期/下线，第 267–295、346–418 行）、`src/session-renewal.js`（`nextAtDelay`，第 48–60 行）、`src/offline-history.js`（`ticketLifetimeHint`，第 36–39 行）、`src/backends/signer.js`（免签判定，第 21 行）、`src/backends/unsigned-profiles.js`（第 21–31 行）、`src/backends/login-errors.js`（`offlineReason`，第 66–85 行）
+- 代码：`src/backends/acidify-worker.js`（登录/续期/下线，第 267–295、346–418 行）、`src/session-renewal.js`（`nextAtDelay`，第 48–60 行）、`src/offline-history.js`（`ticketLifetimeHint`，第 36–39 行）、`src/backends/signer.js`（免签判定，第 21 行）、`src/backends/signing-policy.js`（`signatureRequired` 第 26–31 行，§11.3）、`src/account-safety.js`（`beginLogin` 第 67–83 行、`recordOffline` 第 84–105 行，§11.2）、`src/backends/unsigned-profiles.js`（第 21–31 行）、`src/backends/login-errors.js`（`offlineReason`，第 66–85 行）
 - core 常量：`node_modules/.pnpm/@acidify+core@1.7.3/.../dist/acidify-acidify-core.mjs` 第 164636 行（`generateDeviceInfo`）、161901 行（`BotOnline`）、105252–105340 行（心跳循环）、106348 行（SSO 地址）
 - 签名器：`signer/server.py`（单线程 + `alarm(4)`，第 92–102、174 行）、`signer/native.c`（`dlopen` + 偏移调用，第 38–56 行）
 - 官方模块：`data/signer-env/module-3.2.35-54395/wrapper.node`（sha256 `dc5209e2…`，字符串扫描见 §7.4）、`libbugly.so`、`libcrbase.so`（§9.1）
