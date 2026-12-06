@@ -8,12 +8,17 @@ User=Neoluna
 WorkingDirectory=/home/Neoluna/NeoLuna
 Environment=NEOLUNA_HOME=/home/Neoluna/NeoLuna
 Environment=NEOLUNA_CONFIG=config.wsl.local.json
-Environment=NEOLUNA_PLANNED_SECONDS=6600
+Environment=NEOLUNA_PLANNED_SECONDS=14400
 Environment=NEOLUNA_MIN_GAP_SECONDS=300
+Environment=NEOLUNA_MAX_GAP_SECONDS=3600
+Environment=NEOLUNA_SHORT_LIVED_SECONDS=180
 Environment=NEOLUNA_OFFLINE_GRACE_SECONDS=180
-# The gateway is started from inside this unit, so it lives in the unit's cgroup.
-# KillMode=process keeps a `systemctl restart` of the watchdog from taking the
-# running session down with it (that mistake cost the 12:44 session on 2026-12-06).
+# The gateway is started into a transient scope of its own (see GATEWAY_SCOPE in
+# the script), so it is not in this unit's cgroup and a `systemctl restart` here
+# cannot end a running session — the mistake that cost the 12:44 session on
+# 2026-12-06. KillMode=process is the second line of defence for the fallback
+# path, where no user manager answered and the gateway is a plain child.
+Environment=NEOLUNA_GATEWAY_SCOPE=1
 KillMode=process
 ExecStart=/bin/bash /mnt/c/Users/OMEN/Documents/NeoLuna/scripts/gateway-keepalive.sh
 Restart=always
