@@ -123,6 +123,20 @@ test('an observed shorter ticket lifetime pulls the renewal inside it', async ()
   f.controller.stop();
 });
 
+test('a floor keeps a short observed lifetime from scheduling a renewal every few minutes', async () => {
+  // Two sessions ended early, so the hint is 20 minutes: 80% of it is 16, which
+  // would be a login the server sees every quarter of an hour.
+  const f = fixture({ age: 0, policy: { minIntervalMs: 5400000 }, ttlHint: () => 1200000 });
+  f.controller.start();
+  await f.advance(5400000 - 1); assert.equal(f.calls(), 0);
+  await f.advance(1); assert.equal(f.calls(), 1);
+  f.controller.stop();
+});
+
+test('a floor larger than the interval is refused offline', () => {
+  assert.throws(() => renewalPolicy({ intervalMs: 3600000, minIntervalMs: 7200000 }), /minIntervalMs/);
+});
+
 test('default-disabled renewal performs no authentication even after six hours', async () => {
   const f = fixture({ policy: { enabled: false } }); f.controller.start(); await f.advance(21600000);
   assert.equal(f.calls(), 0); assert.equal(f.controller.status().phase, 'disabled');

@@ -6,16 +6,18 @@ export function renewalPolicy(input = {}) {
   // (SessionRenewalException with an unusualSig). Leaving it off — the v2 default
   // — does not remove the demand; it removes the process's ability to see and
   // answer it, and leaves blind kicks as the only inbound signal.
-  const defaults = { enabled: true, intervalMs: 7200000, jitterMs: 600000, timeoutMs: 90000, drainTimeoutMs: 30000 };
+  const defaults = { enabled: true, intervalMs: 7200000, minIntervalMs: 0, jitterMs: 600000, timeoutMs: 90000, drainTimeoutMs: 30000 };
   if (!isObject(input) || Object.keys(input).some(key => !Object.hasOwn(defaults, key)))
     throw new Error('acidify.sessionRenewal contains an unknown option or is not an object');
   const policy = { ...defaults, ...input };
   if (typeof policy.enabled !== 'boolean') throw new Error('sessionRenewal.enabled must be boolean');
-  for (const [key, min, max] of [['intervalMs', 60000, 86400000], ['jitterMs', 0, 3600000],
+  for (const [key, min, max] of [['intervalMs', 60000, 86400000], ['minIntervalMs', 0, 86400000], ['jitterMs', 0, 3600000],
     ['timeoutMs', 1000, 120000], ['drainTimeoutMs', 1000, 60000]]) {
     policy[key] = safeNumber(policy[key], `sessionRenewal.${key}`, min);
     if (policy[key] > max) throw new Error(`sessionRenewal.${key} is too large`);
   }
+  if (policy.minIntervalMs > policy.intervalMs)
+    throw new Error('sessionRenewal.minIntervalMs must not be larger than intervalMs');
   return policy;
 }
 
@@ -51,7 +53,10 @@ export class SessionRenewal {
     // (or than a short observed lifetime) would otherwise land every renewal on
     // the one-minute floor, which is the opposite of an irregular schedule.
     const early = this.policy.jitterMs ? Math.floor(this.random() * Math.min(this.policy.jitterMs, base / 2)) : 0;
-    return Math.max(60000, base - early);
+    // The lifetime hint can pull the schedule far below the configured interval
+    // when several sessions ended early; every renewal is a login the server sees,
+    // so a floor keeps a bad week from turning into a login every half hour.
+    return Math.max(60000, this.policy.minIntervalMs ?? 0, base - early);
   }
   change(phase) { this.phase = phase; this.onChange(this.status()); }
   start() {

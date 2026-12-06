@@ -218,3 +218,15 @@ v5 §2 的预测——"要真正改变判定，只能换承载内核"——没�
 3. **登录上限按「需要扫码」来定。** 2 次/小时在二维码流程下太紧：一张没人扫的码 + 一次重试就把整小时锁死（12:2x–13:2x 连续 `LOGIN_BUDGET`）。现在 `loginsPerHour: 4`、`loginMinIntervalMs: 60000`，仍然是有上限的节奏，但够一次扫码和几次重试。
 
 `LOGIN_BUDGET` 现在会以自己的名字出现在日志里（见 §11.3），看门狗也会读 `login_not_before` 等着，不再撞墙。
+
+### 11.6 续期节奏原来比你设的短得多（2026-12-06 13:10）
+
+`sessionRenewal.intervalMs` 是 2 小时，但 `nextAtDelay()` 会被 `ttlHint()` 拉低：它取历次会话里**已存活过的最短票据寿命**的 80%。最近几次会话都提前结束，这个提示就把续期压到约 **30 分钟一次**——而每次续期在服务端看来都是一次登录。13:09 观察到的 `next_at` 距凭据签发只有 30 分钟，就是这么来的。
+
+修法：`sessionRenewal.minIntervalMs`（新增，默认 0 = 不设下限）。部署里设为 **90 分钟**：
+
+```json
+"sessionRenewal": { "enabled": true, "intervalMs": 7200000, "minIntervalMs": 5400000, "jitterMs": 600000, … }
+```
+
+`nextAtDelay()` 现在是 `max(60s, minIntervalMs, base - jitter)`；抖动仍然只会提前、不会推后。测试补了两条（下限生效、下限大于间隔时报错），全量 `node --test` 327 项全过。它在下一次网关启动时生效（看门狗的计划内重启或下一次被踢）。
