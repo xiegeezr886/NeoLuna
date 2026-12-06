@@ -80,3 +80,59 @@ node scripts/probe-signer.js --config config.signer.local.json --fixture data/si
 CLI 成功退出码为 0，失败或跳过请求为 1。错误输出不会回显 URL、token、响应内容或解析器中的私密输入片段。
 
 真实协议运行时，同一 HTTP 校验实现负责签名。失败会先同步写入固定错误码，再以 70 退出协议子进程；错误不会被抛回 Acidify 的捕获后继续发包分支。网关通过 `get_status.neoluna.signer_failure` 和 `last_failure` 暴露原因；在途动作仍返回 `OUTCOME_UNKNOWN`，不自动重发。
+
+## 外部签名服务（多平台部署，2026-12-06 起）
+
+网关有两种用签名的办法：**内嵌**（进程自己 `dlopen` 固定的 QQ 模块）和**外部**（把签名交给一个 HTTP 服务）。固定的模块只有 x86_64-Linux 的 `wrapper.node`，所以 **darwin-arm64 / linux-arm64 / android-arm64（Termux）只能走外部**；win-x64 与 linux-x64 两种都行。四平台用同一套网关代码的唯一形态，就是让签名服务独立存在。
+
+### 服务长什么样
+
+`signer/server.py`，只两个接口：
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /health` | `{ready, version, module_sha256, signature_validity}`，探活与核对模块 |
+| `POST /` | 入参 `command / seq / packet`，回 `{token, extra, sign}` 三段签名 |
+
+鉴权 `Authorization: Bearer <token>`（`hmac.compare_digest`），token 来自 `--token-file`；服务只加载 hash 固定的模块，注释写明**不记录请求字节**。`signature_validity` 永远是 `NOT_VERIFIED_WITH_QQ`——它只说明签名路径通了，不代表 QQ 认。
+
+部署在本机时的实况（2026-12-06 09:00 核对）：
+
+```
+systemctl is-active neoluna-signer.service            -> active
+ss -ltnp                                             -> 127.0.0.1:8080
+IPAddressAllow=::1/128 127.0.0.0/8 / Deny=其余全部     -> 只有回环能用
+GET /health  (Bearer)                                -> ready=true, version=3.2.35-54395,
+                                                        module_sha256=dc5209e2…328
+```
+
+### 各平台怎么接
+
+```jsonc
+"acidify": {
+  "appInfoPath": "docs/verification/appinfo-linux-54395.json",
+  "signer": {
+    "url": "http://127.0.0.1:8080/",       // 或 http://<私有网地址>:8080/
+    "format": "legacy",
+    "protocolVersion": "3.2.35-54395",     // 必须与 AppInfo 一致，不一致会 SIGNER_VERSION_MISMATCH
+    "tokenEnv": "NEOLUNA_SIGNER_TOKEN",    // token 走环境变量，不写进配置
+    "timeoutMs": 5000
+  }
+}
+```
+
+- win-x64：可以内嵌（`stage_signer_module()` 放 `wrapper.node`），也可以指向外部服务；
+- darwin-arm64 / linux-arm64 / android-arm64：只能指向外部服务（归档里只有源码与 `MODULE-NOT-BUNDLED.txt`）；
+- 所有平台：`module_sha256` 与 `protocolVersion` 必须和服务端一致，换 profile 或升级模块要重新核对。
+
+### 让别的机器够得到（三种做法，按安全度排）
+
+1. **同机直连**（现状）：网关与签名服务在同一台机器/同一 WSL 里，走 `127.0.0.1`。隔离不用动。
+2. **隧道**：签名服务保持只监听回环，从网关那端 `ssh -L 18081:127.0.0.1:8080 signer-host`，网关指向 `http://127.0.0.1:18081/`。这是上一版 Windows+QEMU 部署用的形态（保留的 `start-signer-tunnel.ps1` 就是它）。
+3. **私有网络**：把签名服务绑在 Tailscale/WireGuard 地址上，systemd 只 `IPAddressAllow` 该网段，token 照旧。适合多台设备长期用。
+
+**红线**：不要把服务绑到 `0.0.0.0` 或公网；不要为了省事把 `IPAddressDeny` 全删了；token 只经环境变量或 `--token-file` 传递。
+
+### 诊断
+
+`pnpm probe:signer --config config.signer.local.json` 是项目自带的探针，但它对配置比网关更严格（要完整 AppInfo、协议身份与签名策略都满足），随手写的临时配置会被判 `PROBE_CONFIG_INVALID`——2026-12-06 试过一次就是这样；用仓库里的示例配置加真实 token 再跑。更硬的证据是网关本身：它在线就说明每条请求都签过了。
