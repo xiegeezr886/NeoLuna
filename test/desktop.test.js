@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync, readdirSync, statSync} from 'node:fs';
+import {readFileSync, readdirSync, statSync, existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -12,6 +12,11 @@ import {fileURLToPath} from 'node:url';
 const desktop=fileURLToPath(new URL('../desktop/',import.meta.url));
 const read=(...parts)=>readFileSync(join(desktop,...parts),'utf8');
 const json=(...parts)=>JSON.parse(read(...parts));
+// The gateway's runtime tree (in WSL) carries src, scripts and test only, and an
+// older copy of desktop/ would fail these checks for the boring reason that it is
+// not the checkout. `tauri.conf.json` is the marker of the current shape.
+const absent=existsSync(join(desktop,'src-tauri','tauri.conf.json'))?false
+  :'the desktop shell is not part of this tree';
 // Collect absolute paths first and slice once at the top: slicing inside the
 // recursion stripped the prefix from an already-relative path, so every nested
 // file came back as an empty string and the "nothing else is vendored" check
@@ -22,7 +27,7 @@ function files(dir, base = dir) {
   return walk(dir).map(file => file.slice(base.length + 1).split('\\').join('/'));
 }
 
-test('the Axolotl files marked unchanged are so byte for byte, and nothing else is vendored silently',()=>{
+test('the Axolotl files marked unchanged are so byte for byte, and nothing else is vendored silently',{skip:absent},()=>{
   const recorded=new Map([...read('src/vendor/axolotl/NOTICE.md').matchAll(/^\s{4}(\S+)\s+([0-9a-f]{64})$/gm)]
     .map(([,path,sha])=>[path,sha]));
   assert.equal(recorded.size,15);
@@ -44,7 +49,7 @@ test('the Axolotl files marked unchanged are so byte for byte, and nothing else 
   }
 });
 
-test('the embedded console is a remote page that no capability reaches, and the shell carries no path or secret of a machine',()=>{
+test('the embedded console is a remote page that no capability reaches, and the shell carries no path or secret of a machine',{skip:absent},()=>{
   const config=json('src-tauri/tauri.conf.json');
   assert.equal(config.app.withGlobalTauri,false);
   // Windows are made in Rust, where their first page is decided.
@@ -73,7 +78,7 @@ test('the embedded console is a remote page that no capability reaches, and the 
   assert.match(sources,/"GET \{path\} HTTP\/1\.1\\r\\nHost: 127\.0\.0\.1:\{\}\\r\\nX-NeoLuna-Console: 1\\r\\n/);
 });
 
-test('a QR is drawn at a whole number of image pixels per device pixel, or shrunk smoothly when it cannot be',async()=>{
+test('a QR is drawn at a whole number of image pixels per device pixel, or shrunk smoothly when it cannot be',{skip:absent},async()=>{
   const {fitQr}=await import(new URL('../desktop/src/qr-scale.ts',import.meta.url));
   // 300 px in a 320 px box: one image pixel per device pixel, not stretched to 320.
   assert.deepEqual(fitQr(300,300,320,1),{width:300,height:300,pixelated:true});
@@ -88,7 +93,7 @@ test('a QR is drawn at a whole number of image pixels per device pixel, or shrun
   assert.deepEqual(fitQr(200,300,320,1),{width:200,height:300,pixelated:true});
 });
 
-test('the pages speak the three languages the tray speaks, and every message exists in each',async()=>{
+test('the pages speak the three languages the tray speaks, and every message exists in each',{skip:absent},async()=>{
   const {detectLocale,translate,messageKeys}=await import(new URL('../desktop/src/i18n.ts',import.meta.url));
   const cases={'zh-CN':'zh-CN','zh-Hans-CN':'zh-CN','zh':'zh-CN','zh-TW':'zh-TW','zh-Hant-TW':'zh-TW','zh-HK':'zh-TW','en-US':'en','ja-JP':'en'};
   for(const [language,locale] of Object.entries(cases)) assert.equal(detectLocale(language),locale,language);
