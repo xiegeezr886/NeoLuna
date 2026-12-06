@@ -365,6 +365,7 @@ node scripts/probe-signer.js --config config.signer.local.json --fixture data/si
 - `docs/verification/v0.11.0/`：四个发布目标（Windows / macOS / Linux / Android）、按运行端内嵌签名服务、每个归档独立的 `README.md`，以及 **WSL2 上 `platform_consistent: true` 的实测**与六个归档的校验和。
 - `docs/verification/v0.12.0/`：Qzone 改走 `user.qzone.qq.com` 的 PC 网页 CGI 并补齐浏览器请求头、图片下载共用同一 UA、私有网络允许明文 `ws`，311 条回归与六个归档的校验和，以及 2026-12-05 WSL2 实机会话的下线记录（技术路线 v6）。
 - `docs/verification/v0.13.0/`：第四轮静态分析落地的签名口径（`signScope: OFFICIAL_ENGINE_LIST` 与名单数据）、签名口径台账与 `pnpm report` 对照、桌面控制台入库、worker 启动失败取码修复，以及 325 项回归。
+- `docs/verification/v0.14.0/`：看门狗改读账号冷却、被拒启动不计失败、挑战通道顺序、空 push 口径、`pnpm report --sessions`、outbox 上限与桌面托盘的完整性级别；334 项回归，以及六个归档（桌面五个内嵌签名模块）的大小与 SHA-256。
 - `docs/round4-conformance.md`：第四轮静态分析的落点——官方签名引擎自带名单（可选 `signScope` 口径）、没有刷票子系统、五条 `trpc.o3.*`、签名入口自检 flag，以及 8 条差异里哪 7 条改不动。
 - `docs/verification/v0.13.0/round4-signing-scope.md`：本条落地的原始输出（名单提取自检、编目服务判定、回归）。
 - `research/2026-12-01/phase3/`：此前静态证据和接入边界草案；其中“尚未编写”描述的是当时的研究阶段。

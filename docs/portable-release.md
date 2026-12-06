@@ -132,3 +132,5 @@ macOS 上要满足这一条，用 UTM 的 bridged 模式或 lima/colima 的 `soc
 校验分两种：`python scripts/check-portable.py smoke <target>` 在对应原生平台实际运行解压后的启动器（仅桌面）；`python scripts/check-portable.py verify <target>` 只做结构检查（名称、必需文件、启动器、运行时、内嵌签名模块的 SHA-256、README、无操作者数据），任何平台都能跑，Android 走这一条。`python scripts/check-portable.py sums` 生成完整校验清单。
 
 发布时先提交并审核改动，将与 `package.json` 版本相同的 `vX.Y.Z` 标签推到 GitHub。`Portable release` 工作流在五个原生 runner 上分别构建、解压并做离线烟测，Android 归档在 `ubuntu-24.04` 上构建后做结构检查；全部成功后才上传全部归档和清单到该标签的 Release Assets。也可在 Actions 手动选择**该标签**重新运行（会替换同名资产）。普通分支推送不会发布。
+
+> **工作流的产物永远不带签名模块。** 它 checkout 的树里没有 `data/signer-env/`，所以归档只有源码。要用本机那份内嵌 `wrapper.node` 的构建替换发布页上的资产，就在本机 `python scripts/build-portable.py all` 后重新生成清单再上传（`gh release upload <tag> dist/<tag>/assets/* --clobber`，或直接调 `POST https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets`）。**替换之后不要再重跑工作流**——它会把同名资产换回无模块的版本，而清单也会一起被换掉。
