@@ -18,6 +18,7 @@ set -u
 HOME_DIR=${NEOLUNA_HOME:-/home/Neoluna/NeoLuna}
 CONFIG=${NEOLUNA_CONFIG:-config.wsl.local.json}
 PLANNED_SECONDS=${NEOLUNA_PLANNED_SECONDS:-6600}
+OFFLINE_GRACE_SECONDS=${NEOLUNA_OFFLINE_GRACE_SECONDS:-180}
 MIN_GAP_SECONDS=${NEOLUNA_MIN_GAP_SECONDS:-300}
 TICK=${NEOLUNA_TICK:-30}
 NODE=${NEOLUNA_NODE:-node}
@@ -85,7 +86,9 @@ stop_gateway() {
   log "stopped gateway (pid $pid)"
 }
 
-log "keepalive watching $HOME_DIR ($CONFIG), planned restart at ${PLANNED_SECONDS}s, gap ${MIN_GAP_SECONDS}s"
+log "keepalive watching $HOME_DIR ($CONFIG), planned restart at ${PLANNED_SECONDS}s, offline grace ${OFFLINE_GRACE_SECONDS}s, gap ${MIN_GAP_SECONDS}s"
+
+offline_since=0
 
 while true; do
   now=$(date +%s)
@@ -104,11 +107,36 @@ while true; do
   else
     state=$(backend_state)
     since=$(online_since)
-    if [ "$state" = "online" ] && [ "$since" -gt 0 ] && [ $((now - since)) -ge "$PLANNED_SECONDS" ]; then
-      log "session is $(((now - since) / 60)) min old: planned restart"
-      stop_gateway
-      sleep 2
-      start_gateway
+    if [ "$state" = "online" ]; then
+      offline_since=0
+      if [ "$since" -gt 0 ] && [ $((now - since)) -ge "$PLANNED_SECONDS" ]; then
+        log "session is $(((now - since) / 60)) min old: planned restart"
+        stop_gateway
+        sleep 2
+        start_gateway
+      fi
+    else
+      # The process can outlive its session: when the server ends one, the
+      # gateway keeps running and says offline, and nothing reconnects by itself.
+      if [ "$offline_since" -eq 0 ]; then
+        offline_since=$now
+        log "gateway is $state and holding no session; watching for ${OFFLINE_GRACE_SECONDS}s"
+      elif [ $((now - offline_since)) -ge "$OFFLINE_GRACE_SECONDS" ]; then
+        not_before=$(login_not_before)
+        if [ "$not_before" -gt "$now" ]; then
+          log "offline since $(date -d "@$offline_since" '+%F %T'); the safety policy holds the next login until $(date -d "@$not_before" '+%F %T')"
+          offline_since=0
+        elif [ $((now - last_start)) -ge "$MIN_GAP_SECONDS" ]; then
+          log "offline since $(date -d "@$offline_since" '+%F %T'): restarting the gateway"
+          stop_gateway
+          sleep 2
+          start_gateway
+          offline_since=0
+        else
+          log "offline, but the last start was $((now - last_start))s ago; waiting"
+          offline_since=0
+        fi
+      fi
     fi
   fi
 

@@ -454,7 +454,7 @@ process.on('message', async request => {
         }
       });
     } catch (error) { fatal(error.code === 'INSTANCE_IN_USE' ? 'PROTOCOL_INSTANCE_IN_USE' :
-      ['ACCOUNT_IN_USE', 'ACCOUNT_PROFILE_CHANGED', 'LOGIN_COOLDOWN'].includes(error.code) ? error.code : 'CORE_INIT_FAILED'); }
+      ['ACCOUNT_IN_USE', 'ACCOUNT_PROFILE_CHANGED', 'LOGIN_COOLDOWN', 'LOGIN_BUDGET'].includes(error.code) ? error.code : 'CORE_INIT_FAILED'); }
     return;
   }
   if (request.type === 'stop') {

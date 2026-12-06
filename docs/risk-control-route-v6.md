@@ -193,3 +193,20 @@ v5 §2 的预测——"要真正改变判定，只能换承载内核"——没�
 以上都要等网关重启才生效（配置在启动时读入）。看门狗会在会话满 110 分钟（09:19:41 起算，约 11:09:41）做计划内重启，届时新参数与新代码一起加载。
 
 有意**没有**做的一件事：把 Windows 工作树（0.13.0）的 `src/` 同步进 WSL 这份。0.13.0 含一轮签名 scope 的改动（`docs/verification/v0.13.0/round4-signing-scope.md`），把它和续期 A/B 同时上，观察到的任何变化都分不清是哪一个引起的，而且签名 scope 直接作用在这个实号上。要同步应当单独做、单独观察。
+
+### 11.2 续期 A/B 的结果：续期不是触发器（2026-12-06 10:45）
+
+| 段 | 续期 | 在线 | 被踢时凭据年龄 | 结局 |
+| --- | --- | --- | --- | --- |
+| 09:21:23–10:45:02 | **关闭**（`successes: 0`、`next_at: null`） | **56 分钟** | **117 分钟**（08:47 那张，全程未换） | `KICKED_SESSION_EXPIRED` |
+| 09:19:41–09:19:38 之前各段 | 开启 | 84 / 130 分钟 | 7.9 / 21.9 分钟 | 同样被踢 |
+
+关掉续期既没有延长会话（56 min 比之前更短），也没有改变结局；本地信号依旧干净（`retries=0`、`heartbeat_failures=0`、read/management/sensitive 全 0、8 条消息）。§11 里「续期可能是触发器」的猜测据此否掉，续期已于 11:2x 重新打开（`enabled: true`，下一次约 12:50）。
+
+### 11.3 一个误报：`CORE_INIT_FAILED` 其实是登录预算
+
+11:14–11:19 之间的连续重启把 `loginsPerHour: 2` 用满后，worker 在 `AccountSafety.beginLogin` 抛 `LOGIN_BUDGET`，而 `acidify-worker.js` 的映射表里没有这个码，于是被报成 `CORE_INIT_FAILED` / “Protocol worker exited before ready”，看起来像环境坏了。已把 `LOGIN_BUDGET` 加入映射（两棵树都改了），以后日志会直接写「Local login budget reached」。教训：排查「起不来」时先看 `session-health.json` 的 `logins_last_hour`，不要被 `CORE_INIT_FAILED` 误导。
+
+### 11.4 换承载内核：本机条件
+
+`Get-VMSwitch` 不存在（未启用 Hyper-V 管理工具），没有 TAP/Wintun 适配器，没有 Docker；网络只有 WSL 的 `vEthernet`、WLAN（192.168.2.6，出口 122.238.147.195）和 UsbNcm。要把「真正 Linux 的 TCP/IP 栈」送到服务端面前，三条路：装 TAP-Windows 驱动并用 Windows 桥接把 QEMU 客机接到物理网段；启用 Hyper-V 建外部交换机跑 VM；或换一台真的 Linux 机器/云主机。三者都要动本机网络或管理员权限，尚未执行。
