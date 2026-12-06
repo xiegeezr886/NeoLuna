@@ -19,6 +19,7 @@ use std::{
 use serde::Serialize;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
+use crate::settings::CloseMode;
 use crate::shell::{self, Desktop, Phase, MAIN_WINDOW_LABEL, QR_WINDOW_LABEL};
 
 /// Run inside the main page. `desktop_hide` needs no argument, and cannot fail
@@ -164,11 +165,22 @@ pub fn run(app: AppHandle, qr_dir: PathBuf) {
 
     // 6. The close button means the tray, not the exit; the tray brings it back.
     let step = Instant::now();
+    // The answer the dialog asks for, written down for this run only: the step is
+    // about the tray, not about the dialog, which needs a click to answer.
+    {
+        let desktop = app.state::<Desktop>();
+        desktop
+            .settings
+            .set(desktop.settings.get().with_close_mode(CloseMode::Tray));
+    }
+    // The shell is asked about the icon in the first second of the run, and a
+    // close before it has answered keeps the window open by design.
+    let carried = wait(|| crate::tray::present(&app), Duration::from_secs(4));
     if let Some(window) = window(&app, MAIN_WINDOW_LABEL) {
         let _ = window.close();
     }
     let in_tray = wait(|| !shell::main_visible(&app), Duration::from_secs(4));
-    let kept = in_tray && window(&app, MAIN_WINDOW_LABEL).is_some() && app.tray_by_id("main").is_some();
+    let kept = carried && in_tray && window(&app, MAIN_WINDOW_LABEL).is_some();
     record(&mut report, "close_puts_the_window_in_the_tray", kept, step);
     let _ = shell::show_main(&app);
     let back = wait(|| shell::main_visible(&app), Duration::from_secs(4));

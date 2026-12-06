@@ -5,7 +5,13 @@
 //! The Minecraft instances are gone; in their place are the QR window and the
 //! three tray preferences.
 
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use tauri::{
     AppHandle, Manager,
@@ -13,10 +19,9 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
+use crate::integrity;
 use crate::settings::CloseMode;
 use crate::shell;
-
-const TRAY_ID: &str = "main";
 
 struct TrayLabels {
     show: &'static str,
@@ -218,21 +223,23 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
     }
 }
 
-/// The icon itself. Building it with an id makes the crate register a GUID, and
-/// Windows 11 records such an icon nowhere: no `NotifyIconSettings` entry, no
-/// place in the tray. Keeping the handle and letting the crate register by path
-/// is what makes it show up.
-pub struct TrayHandle(Mutex<Option<tauri::tray::TrayIcon>>);
+/// The icon, and what the shell said about it.
+pub struct TrayHandle {
+    icon: Mutex<Option<tauri::tray::TrayIcon>>,
+    /// Whether the shell holds this icon, as `ask` last answered. Not "the
+    /// builder returned Ok": `tray-icon` throws `Shell_NotifyIcon`'s `NIM_ADD`
+    /// answer away, and its `set_visible` answers Ok whatever the shell did.
+    registered: AtomicBool,
+}
 
 fn with_tray<R>(app: &AppHandle, f: impl FnOnce(&tauri::tray::TrayIcon) -> R) -> Option<R> {
     let state = app.try_state::<TrayHandle>()?;
-    let guard = state.0.lock().ok()?;
+    let guard = state.icon.lock().ok()?;
     guard.as_ref().map(f)
 }
 
-pub fn init(app: &AppHandle) {
-    app.manage(TrayUpdate::default());
-    let tray = TrayIconBuilder::new()
+fn create(app: &AppHandle) -> tauri::Result<tauri::tray::TrayIcon> {
+    TrayIconBuilder::new()
         .icon(
             app.default_window_icon()
                 .expect("missing default app icon")
@@ -257,30 +264,74 @@ pub fn init(app: &AppHandle) {
             }
         })
         .build(app)
-        .expect("failed to create system tray");
-    app.manage(TrayHandle(Mutex::new(Some(tray))));
-    log::info!("tray icon created (Windows 11 may keep it in the overflow area)");
-    // A first NIM_ADD right after logon is sometimes swallowed by the shell: the
-    // tray window exists, `tray_by_id` answers, and nothing is ever recorded in
-    // NotifyIconSettings. Hiding and showing it again makes the shell take it.
-    let retry = app.clone();
-    std::thread::spawn(move || {
-        for attempt in 1..=3 {
-            std::thread::sleep(std::time::Duration::from_millis(1200 * attempt as u64));
-            let shown = with_tray(&retry, |tray| (tray.set_visible(false), tray.set_visible(true)));
-            match shown {
-                Some((Ok(()), Ok(()))) => log::info!("tray icon shown again (attempt {attempt})"),
-                Some((hide, show)) => log::warn!("tray visibility refused on attempt {attempt}: hide={hide:?} show={show:?}"),
-                None => log::warn!("the tray handle is gone on attempt {attempt}"),
-            }
-        }
+}
+
+pub fn init(app: &AppHandle) {
+    app.manage(TrayUpdate::default());
+    let tray = create(app).expect("failed to create system tray");
+    app.manage(TrayHandle {
+        icon: Mutex::new(Some(tray)),
+        registered: AtomicBool::new(false),
     });
+    // A tray icon built is not a tray icon shown; `ask` says which it is, once
+    // the event loop runs (a tray call from `setup` would wait for a main thread
+    // that is still inside `setup`).
+    log::info!("tray icon created (Windows 11 keeps new icons in the overflow area)");
+    let watched = app.clone();
+    tauri::async_runtime::spawn(async move { settle(watched).await });
     schedule_tray_menu_update(app);
 }
 
-/// Whether the shell actually holds a tray icon. Windows 11 puts new icons in
-/// the overflow area, and an operator who has not found it there would hide the
-/// window into a tray they cannot open; hiding checks this first.
+/// Asks the shell whether it holds the icon, up to three times, and writes down
+/// the answer. `NIM_MODIFY` fails for an icon the shell never took, which is the
+/// only question the crate leaves open.
+async fn settle(app: AppHandle) {
+    for attempt in 1..=3u32 {
+        if attempt > 1 {
+            tokio::time::sleep(Duration::from_millis(700 * u64::from(attempt))).await;
+        }
+        match with_tray(&app, |tray| tray.set_tooltip(Some("NeoLuna"))) {
+            Some(Ok(())) => {
+                if let Some(state) = app.try_state::<TrayHandle>() {
+                    state.registered.store(true, Ordering::SeqCst);
+                }
+                if attempt > 1 {
+                    log::info!("the shell took the tray icon on attempt {attempt}");
+                }
+                return;
+            }
+            // Nothing to say yet: the shell may still be starting.
+            Some(Err(error)) => log::debug!("the shell has not taken the tray icon yet: {error}"),
+            None => {
+                log::warn!("the tray handle is gone; no tray icon to come back from");
+                return;
+            }
+        }
+    }
+    log::warn!("the shell refused the tray icon: {}", refused());
+    log::warn!("the console keeps its window open; close and minimize do not hide it");
+}
+
+/// Why a shell refuses a tray icon, in the one case this program has met: the
+/// program runs below the taskbar. An executable takes the integrity label of
+/// the folder it was built in, and `explorer.exe` runs at Medium.
+fn refused() -> String {
+    match integrity::label() {
+        Some(level) if level != "Medium" && level != "High" && level != "System" => format!(
+            "this program runs at {level} integrity and the shell runs at Medium, and the notification area does not take an icon from a process below it; \
+             a build directory that carries the same Low label does this (`icacls <folder> /setintegritylevel (OI)(CI)Medium /T` clears it)"
+        ),
+        Some(level) => format!("this program runs at {level} integrity; the notification area still did not take the icon"),
+        None => "the notification area did not take the icon, and the integrity level could not be read".to_string(),
+    }
+}
+
+/// Whether the shell actually holds a tray icon. The window is only hidden into
+/// a tray that is there: a window hidden into a tray the operator cannot open
+/// would be a program that has disappeared.
 pub fn present(app: &AppHandle) -> bool {
-    with_tray(app, |_| ()).is_some()
+    let Some(state) = app.try_state::<TrayHandle>() else {
+        return false;
+    };
+    state.registered.load(Ordering::SeqCst) && state.icon.lock().is_ok_and(|icon| icon.is_some())
 }
