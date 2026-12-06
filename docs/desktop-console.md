@@ -190,3 +190,16 @@ the QR expired without a login
 - 主窗口用的是系统标题栏。Axolotl 的自绘标题栏需要页面和窗口是同一套前端，内嵌的控制台不是我们的页面。
 - 托盘图标可能落在 Windows 11 的溢出区，需要使用者自己把它固定出来。Tauri 的托盘接口没有气泡通知，所以窗口第一次收进托盘时没有提示。
 - 二维码窗口只用合成二维码看过（一次性夹具，264 像素的图）；真实的登录二维码到来时的大小和清晰度还没有在窗口里见过。
+
+## 控制台服务也是一个单元（2026-12-06）
+
+控制台服务原先是手工起的，进程一死桌面端就静默失联，没人知道。现在它和签名服务一样是 systemd 单元：`scripts/neoluna-console.service`（`User=Neoluna`、`Restart=always`、`KillMode=process`，读 `config.wsl.local.json` 与 Windows 侧那套 `data/console-ui/dist`）。
+
+```bash
+sudo install -m 0644 scripts/neoluna-console.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now neoluna-console
+systemctl is-active neoluna-console          # active
+curl -H 'x-neoluna-console: 1' http://127.0.0.1:6712/api/overview
+```
+
+实测（12:57）：单元 `enabled + active`，进程 `node scripts/console.js --config config.wsl.local.json --ui-dir …`，接口回 `version 0.14.0`、`received 135`。同一套办法也适用于网关本身（`scripts/gateway-keepalive.sh` + `scripts/neoluna-gateway-keepalive.service`）：**只有看门狗起的网关才活在单元的 cgroup 里**，手工用 `setsid` 起的实例会在会话结束时被一起收走——今天踩过两次。

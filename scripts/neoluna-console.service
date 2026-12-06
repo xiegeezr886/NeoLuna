@@ -1,0 +1,19 @@
+[Unit]
+Description=NeoLuna console server (web console page and the desktop console's data)
+After=network-online.target
+
+[Service]
+Type=simple
+User=Neoluna
+WorkingDirectory=/home/Neoluna/NeoLuna
+Environment=NODE_ENV=production
+# Reads the same account data the gateway writes, and serves the web console's
+# own build from the checkout on the Windows side.
+ExecStart=/usr/local/bin/node scripts/console.js --config config.wsl.local.json --ui-dir /mnt/c/Users/OMEN/Documents/NeoLuna/data/console-ui/dist
+Restart=always
+RestartSec=5
+# Restarting this unit must not take anything else with it.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target
