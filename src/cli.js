@@ -34,7 +34,10 @@ try {
     gateway = new Gateway(c, backend, store);
     gateway.on('connected', () => console.log('OneBot reverse WebSocket connected.'));
     gateway.on('transport', state => console.log(`OneBot transport: ${state}; will retry.`));
-    gateway.on('diagnostic', d => console.error(`Diagnostic: ${d.code}`));
+    // The code alone says what failed; the message says when it is worth trying
+    // again ("Account login cooldown: retry after 2006000 ms"), which is the only
+    // part an operator can act on.
+    gateway.on('diagnostic', d => console.error(`Diagnostic: ${d.code}${d.message && d.message !== d.code ? ` (${d.message})` : ''}`));
     backend.on('state', state => console.log(`Backend state: ${state}`));
     backend.on('session_renewal', status => console.log(JSON.stringify({ type: 'session_renewal', time: Date.now(), ...status })));
     backend.on('session_transport', status => console.log(JSON.stringify({ type: 'session_transport', ...status })));
