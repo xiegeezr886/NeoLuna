@@ -249,5 +249,13 @@ pub fn init(app: &AppHandle) {
         .build(app)
         .expect("failed to create system tray");
     let _tray = tray;
+    log::info!("tray icon created (Windows 11 may keep it in the overflow area)");
     schedule_tray_menu_update(app);
+}
+
+/// Whether the shell actually holds a tray icon. Windows 11 puts new icons in
+/// the overflow area, and an operator who has not found it there would hide the
+/// window into a tray they cannot open; hiding checks this first.
+pub fn present(app: &AppHandle) -> bool {
+    app.tray_by_id(TRAY_ID).is_some()
 }

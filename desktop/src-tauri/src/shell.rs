@@ -596,6 +596,13 @@ pub fn show_main(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn hide_main(app: &AppHandle) {
+    // Without a tray icon there is no way back, so the window stays: Windows 11
+    // hides new tray icons in its overflow area, and not every operator finds
+    // them there before asking the program to vanish.
+    if !tray::present(app) {
+        log::warn!("no tray icon to come back from; keeping the window open");
+        return;
+    }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = window.hide();
     }
