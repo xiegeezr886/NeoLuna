@@ -707,7 +707,8 @@ html[data-theme='dark'] .console-body {
    page itself is 768 px or wider. */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .tile {
-  /* Each count carries a hue: `data-tone` picks it, primary unless told. */
+  /* The tile's hue, which its tint, chip and hover all read. One accent for all
+     four, as the web console draws them. */
   --tone: var(--primary);
   position: relative;
   display: flex;

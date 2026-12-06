@@ -122,6 +122,17 @@ corepack pnpm@10 run desktop      # 先构建页面，再 tauri build --no-bundl
 
 产物是 `desktop/src-tauri/target/release/neoluna-desktop.exe`，运行时不依赖仓库以外的路径（控制台服务器由它按上表的规则找到）。版本号取自仓库根目录的 `package.json`（`tauri.conf.json` 的 `version` 指向它），状态页显示的就是这个。
 
+本机的 Rust 不在 `PATH` 上，crates 也不在用户目录的 cargo 缓存里；能离线构建的是仓库自带的那份 cargo home（`data/reference/_tools/rust/cargo`，里面有清华镜像和 `TMP`/`TEMP` 的覆盖），另外 `beforeBuildCommand` 需要一个叫得到 `pnpm` 的名字：
+
+```powershell
+$env:CARGO_HOME = "<NeoLuna>\data\reference\_tools\rust\cargo"
+$env:CARGO_NET_OFFLINE = "true"        # 依赖已经在这份缓存里
+$env:PATH = "<rustup 工具链>\bin;$env:PATH"
+# PATH 上没有 pnpm 时，放一个 shim（内容：node <pnpm.mjs> %*）再跑
+cd desktop
+pnpm run desktop
+```
+
 本机构建时碰到过三件和安全软件有关的事，处理都写在了相应文件里，处理之后发布版构建通过：
 
 - cargo 直连 crates.io 解析依赖极慢，项目内的 cargo 配置改用清华镜像。

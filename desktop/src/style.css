@@ -146,11 +146,14 @@ svg{flex-shrink:0}
 
 /* Scroll bars: a slim rounded thumb on a transparent track, in the page's
    colours (Modrinth UI's rule for its panels, which Axolotl ships). Nothing
-   sets `scrollbar-color`: set, it would replace this with the system's shape. */
+   sets `scrollbar-color`: set, it would replace this with the system's shape.
+   The thumb is painted only while its scroller is scrolling — console/scroll.ts
+   marks the scroller for a moment after the last scroll event. */
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--color-text-tertiary);border:2px solid transparent;border-radius:5px;background-clip:content-box}
-::-webkit-scrollbar-thumb:hover{background:var(--color-text-default);background-clip:content-box}
+::-webkit-scrollbar-thumb{background:transparent;border:2px solid transparent;border-radius:5px;background-clip:content-box}
+[data-scrolling='true']::-webkit-scrollbar-thumb{background:var(--color-text-tertiary);border:2px solid transparent;border-radius:5px;background-clip:content-box}
+[data-scrolling='true']::-webkit-scrollbar-thumb:hover{background:var(--color-text-default);background-clip:content-box}
 ::-webkit-scrollbar-corner{background:transparent}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

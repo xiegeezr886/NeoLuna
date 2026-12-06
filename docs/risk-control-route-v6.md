@@ -152,3 +152,44 @@ v5 §2 的预测——"要真正改变判定，只能换承载内核"——没�
 - `src/backends/signer.js`、`src/backends/signing-policy.js`、`signer/server.py`、`signer/native.c`：签名链路
 - [v5](risk-control-route-v5.md)、[v4](risk-control-route-v4.md)、[v3](risk-control-route-v3.md)、[v2](risk-control-route-v2.md)
 - [个人号接入路线与稳定性调整](personal-account-stability.md)
+
+## 11. 会话节奏与看门狗（2026-12-06 起）
+
+两次被踢（12-05 14:38:33、12-06 01:38:49）都发生在一次**成功续期**之后的 8 分钟与 22 分钟，而四次计划内重启没有一次被追罚。据此先把「节奏」从 0 调到人类区间，再观察被踢时刻是否随之后移。
+
+`acidify.safety`（`config.wsl.local.json`，2026-12-06 09:19 起生效）：
+
+| 项 | 值 | 作用 |
+| --- | --- | --- |
+| `loginMinIntervalMs` | 45000 | 两次登录之间至少 45 秒，被踢后不能立刻重连 |
+| `offlineCooldownMs` | 120000 | 下线后冷却 2 分钟，连续下线按 2 倍递增 |
+| `maxOfflineCooldownMs` | 1200000 | 递增上限 20 分钟 |
+| `shortSessionMs` | 300000 | 短于 5 分钟的会话算「被拒」而不是「过期」 |
+| `loginsPerHour` | 2 | 一小时内最多两次登录 |
+| `rpcMinIntervalMs` / `mutationMinIntervalMs` / `mutationsPerMinute` | 500 / 3000 / 10 | 读写与写操作的最小间隔 |
+| `duplicateWindowMs` / `unknownCooldownMs` | 60000 / 60000 | 重复 RPC 去重窗口、未知错误后的冷却 |
+
+看门狗 `scripts/gateway-keepalive.sh`，由 systemd 单元 `neoluna-gateway-keepalive.service` 常驻（`enabled`、`Restart=always`）：
+
+- 会话满 110 分钟主动重启（计划内下线，而不是等服务器踢）；
+- 网关不在时启动它，但两次启动间隔不少于 5 分钟，且尊重安全策略给出的 `login_not_before`；
+- 只读写本地文件、启动本地进程，不向账号发任何请求；
+- 每一步都写进 `data/live-wsl/keepalive.log`。
+
+判读：`offline-history.jsonl` 里下一次 `KICKED_SESSION_EXPIRED` 的时刻和 `credential_age_ms` 是这套参数有没有用的唯一判据；若被踢时刻仍紧跟在续期之后，下一步就做「关掉续期」的 A/B。
+
+§8 第一条针对的是「靠限额改变判定」——这一点仍然成立：K5 是零请求，限额改不了服务端的判断。这里的限额不指望改变判定，它只做两件事：别把「被踢 → 秒重连」这个模式暴露出去；给计划内重启一个节奏。判据仍然是下一次被踢的时刻与当时的 `credential_age_ms`。
+
+### 11.1 其余几项（2026-12-06 09:3x 落实）
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| 续期 A/B | **`sessionRenewal.enabled: false`** | 两次被踢都紧跟一次成功续期（+7.9 min、+21.9 min）。关掉后续期不再发生，若被踢时刻不再集中在这类窗口、而是跑到自然 TTL，就能定性。判据见 §11 末。 |
+| 读预算 | **`readBudget.enabled: true`**（15 成员 / 8 资料 / 15 列表，每分钟） | 官方客户端不会像脚本那样连续走成员列表。 |
+| 出口 IP | `122.238.147.195`（2026-12-06 09:35 实测） | 会话期间保持不变；换网/VPN 会改变这个变量。 |
+| 设备身份 | `device_name=Monlt11`、`guid_prefix=540a5313`、`platform_consistent=true` | 保持不动：不清 `data/live-wsl`、不换数据目录、不改 `deviceName`，否则服务端会当成新设备（12-05 那次 GUID 从 `6460fc54` 换成 `540a5313` 就是重建）。 |
+| 并发 | `account_lock=true`、`profile_bound=true` | 同一数据目录不会有两个网关；手机/PC 端登录这个号仍会把它挤下线。 |
+
+以上都要等网关重启才生效（配置在启动时读入）。看门狗会在会话满 110 分钟（09:19:41 起算，约 11:09:41）做计划内重启，届时新参数与新代码一起加载。
+
+有意**没有**做的一件事：把 Windows 工作树（0.13.0）的 `src/` 同步进 WSL 这份。0.13.0 含一轮签名 scope 的改动（`docs/verification/v0.13.0/round4-signing-scope.md`），把它和续期 A/B 同时上，观察到的任何变化都分不清是哪一个引起的，而且签名 scope 直接作用在这个实号上。要同步应当单独做、单独观察。

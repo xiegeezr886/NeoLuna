@@ -32,9 +32,6 @@ const mean = computed(() => (hours.value.length ? total.value / hours.value.leng
 const current = computed(() => hours.value[hours.value.length - 1]?.count ?? 0)
 // Without a database there is no chart, only the reason.
 const noChart = computed(() => t((overview.value?.storage ?? 'missing') === 'missing' ? 'banner.missing' : 'banner.unavailable'))
-// A queue earns its hue only once something is in it; until then it stays quiet.
-const pendingTone = computed<'amber' | 'neutral'>(() => ((totals.value?.pending ?? 0) > 0 ? 'amber' : 'neutral'))
-const requestsTone = computed<'teal' | 'neutral'>(() => ((totals.value?.requests ?? 0) > 0 ? 'teal' : 'neutral'))
 </script>
 
 <template>
@@ -44,15 +41,14 @@ const requestsTone = computed<'teal' | 'neutral'>(() => ((totals.value?.requests
     <div class="stats">
       <StatTile
         icon="message-circle"
-        tone="primary"
         :label="t('stat.received')"
         :value="totals?.received ?? null"
         :desc="t('stat.received.sub')"
         :buckets="overview?.buckets"
       />
-      <StatTile icon="activity" tone="violet" :label="t('stat.actions')" :value="totals?.actions ?? null" :desc="t('stat.actions.sub')" />
-      <StatTile icon="inbox" :tone="pendingTone" :label="t('stat.pending')" :value="totals?.pending ?? null" :desc="t('stat.pending.sub')" />
-      <StatTile icon="user-plus" :tone="requestsTone" :label="t('stat.requests')" :value="totals?.requests ?? null" :desc="t('stat.requests.sub')" />
+      <StatTile icon="activity" :label="t('stat.actions')" :value="totals?.actions ?? null" :desc="t('stat.actions.sub')" />
+      <StatTile icon="inbox" :label="t('stat.pending')" :value="totals?.pending ?? null" :desc="t('stat.pending.sub')" />
+      <StatTile icon="user-plus" :label="t('stat.requests')" :value="totals?.requests ?? null" :desc="t('stat.requests.sub')" />
     </div>
 
     <div class="overview-rows">

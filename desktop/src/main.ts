@@ -4,6 +4,7 @@ import App from './App.vue'
 import QrApp from './QrApp.vue'
 import { locale } from './i18n'
 import './console/theme'
+import './console/scroll'
 import './style.css'
 import './console/console.css'
 
