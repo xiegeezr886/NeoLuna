@@ -175,10 +175,8 @@ fn rebuild_tray_menu(app: &AppHandle) -> Result<(), String> {
         &quit,
     ]);
     let menu = Menu::with_items(app, &items).map_err(|error| error.to_string())?;
-    app.tray_by_id(TRAY_ID)
+    with_tray(app, |tray| tray.set_menu(Some(menu)).map_err(|error| error.to_string()))
         .ok_or_else(|| "Tray icon is unavailable".to_string())?
-        .set_menu(Some(menu))
-        .map_err(|error| error.to_string())
 }
 
 fn handle_menu_event(app: &AppHandle, id: &str) {
@@ -220,9 +218,21 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
     }
 }
 
+/// The icon itself. Building it with an id makes the crate register a GUID, and
+/// Windows 11 records such an icon nowhere: no `NotifyIconSettings` entry, no
+/// place in the tray. Keeping the handle and letting the crate register by path
+/// is what makes it show up.
+pub struct TrayHandle(Mutex<Option<tauri::tray::TrayIcon>>);
+
+fn with_tray<R>(app: &AppHandle, f: impl FnOnce(&tauri::tray::TrayIcon) -> R) -> Option<R> {
+    let state = app.try_state::<TrayHandle>()?;
+    let guard = state.0.lock().ok()?;
+    guard.as_ref().map(f)
+}
+
 pub fn init(app: &AppHandle) {
     app.manage(TrayUpdate::default());
-    let tray = TrayIconBuilder::with_id(TRAY_ID)
+    let tray = TrayIconBuilder::new()
         .icon(
             app.default_window_icon()
                 .expect("missing default app icon")
@@ -248,8 +258,23 @@ pub fn init(app: &AppHandle) {
         })
         .build(app)
         .expect("failed to create system tray");
-    let _tray = tray;
+    app.manage(TrayHandle(Mutex::new(Some(tray))));
     log::info!("tray icon created (Windows 11 may keep it in the overflow area)");
+    // A first NIM_ADD right after logon is sometimes swallowed by the shell: the
+    // tray window exists, `tray_by_id` answers, and nothing is ever recorded in
+    // NotifyIconSettings. Hiding and showing it again makes the shell take it.
+    let retry = app.clone();
+    std::thread::spawn(move || {
+        for attempt in 1..=3 {
+            std::thread::sleep(std::time::Duration::from_millis(1200 * attempt as u64));
+            let shown = with_tray(&retry, |tray| (tray.set_visible(false), tray.set_visible(true)));
+            match shown {
+                Some((Ok(()), Ok(()))) => log::info!("tray icon shown again (attempt {attempt})"),
+                Some((hide, show)) => log::warn!("tray visibility refused on attempt {attempt}: hide={hide:?} show={show:?}"),
+                None => log::warn!("the tray handle is gone on attempt {attempt}"),
+            }
+        }
+    });
     schedule_tray_menu_update(app);
 }
 
@@ -257,5 +282,5 @@ pub fn init(app: &AppHandle) {
 /// the overflow area, and an operator who has not found it there would hide the
 /// window into a tray they cannot open; hiding checks this first.
 pub fn present(app: &AppHandle) -> bool {
-    app.tray_by_id(TRAY_ID).is_some()
+    with_tray(app, |_| ()).is_some()
 }
