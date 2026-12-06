@@ -69,8 +69,11 @@ export function offlineReason(reason) {
   const push = splitPush(text);
   // Both fields empty still produces the separator: `"" + ": " + ""` = ": ".
   // Two of the three recorded kicks on 2026-12-03 arrived exactly like that, so
-  // this is the common case, not a corner one.
+  // this is the common case, not a corner one. `push_state` keeps "the server
+  // sent two empty strings" apart from "the text had no separator at all":
+  // the first is a wire fact, the second is a parser gap.
   const emptyPush = push !== undefined && push.title.trim() === '' && push.tips.trim() === '';
+  const pushState = push === undefined ? 'NO_SEPARATOR' : emptyPush ? 'EMPTY' : 'TEXT';
   const category = heartbeat ? 'KICKED_HEARTBEAT_REJECTED'
     : text.trim() === '' || emptyPush ? 'KICKED_NO_TEXT'
       : [
@@ -80,7 +83,7 @@ export function offlineReason(reason) {
         [/失效|过期|重新登录|expired|log ?in again/i, 'KICKED_SESSION_EXPIRED'],
         [/主动|手动|自己|manually|signed out/i, 'KICKED_SELF_INITIATED']
       ].find(([pattern]) => pattern.test(text))?.[1] ?? 'KICKED_REASON_UNCLASSIFIED';
-  return { text, category, ...(push && !emptyPush ? { push } : {}),
+  return { text, category, push_state: pushState, ...(push && !emptyPush ? { push } : {}),
     ...(heartbeat ? { server_code: Number(heartbeat[1]) } : {}) };
 }
 

@@ -154,6 +154,12 @@ process.on('message', async request => {
           try { writeFileSync(join(config.dataDir, 'verification-history.json'),
             `${JSON.stringify(lane.history)}\n`, { mode: 0o600 }); } catch { /* History is diagnostic only. */ }
           try { saveSessionHealth(); } catch { /* Health is diagnostic only. */ }
+          // A blocking lane refuses every request, so the session must not still
+          // read as online while it waits for a phone. This runs inside `begin`,
+          // before the status object that says `blocking` goes out, so no reader
+          // can catch the two disagreeing — `worker-runtime` did, and asserted
+          // exactly that pair.
+          if (status.blocking) state('awaiting_user');
           ipc({ type: 'verification', value: status });
         } });
       const sessionHealth = () => ({ time: Date.now(), online_since: onlineSince ?? null,
@@ -279,6 +285,7 @@ process.on('message', async request => {
           // both fields are kept separately: a later analysis can tell "the
           // server said nothing" apart from "our pattern list missed the wording".
           const extra = { ...(saved.push ? { push: saved.push } : {}),
+            ...(saved.push_state ? { push_state: saved.push_state } : {}),
             ...(saved.server_code === undefined ? {} : { server_code: saved.server_code }) };
           writeFileSync(join(config.dataDir, 'last-offline.json'), `${JSON.stringify({ time: Math.floor(Date.now() / 1000), category: saved.category, reason: saved.text,
             ...extra, session_health: sessionHealth() })}\n`, { mode: 0o600 });
@@ -287,6 +294,11 @@ process.on('message', async request => {
         } catch { /* The category is diagnostic only; offline still ends this worker. */ }
         try { accountSafety.recordOffline(category, { onlineMs: onlineSince === undefined ? undefined : Date.now() - onlineSince }); }
         catch { try { writeSync(2, 'NEOLUNA_FATAL:SAFETY_STATE_FAILED\n'); } catch {} }
+        // The cooldown this call just committed is what the watchdog has to wait
+        // for. Without this write, `session-health.json` stays a pre-kick snapshot
+        // whose `login_not_before` says "go ahead", and the watchdog burns a start
+        // against the local cooldown on every attempt.
+        try { saveSessionHealth(); } catch { /* Health is diagnostic only. */ }
         // stderr is synchronous; an IPC message may not flush before the exit below.
         clearInterval(trafficTimer);
         try { saveTraffic(true); } catch { /* The offline still ends this worker. */ }
@@ -390,7 +402,8 @@ process.on('message', async request => {
           return fatal(code);
         }
         challenging = true;
-        state('awaiting_user');
+        // `begin` has already marked the session awaiting_user through the lane's
+        // change callback, which runs before its own status leaves the worker.
         ipc({ type: 'diagnostic', code: 'SESSION_VERIFICATION_PENDING' });
         // The QR state poll is itself a login-service command. The interval is
         // policy (default 5s), not the core's 3s default: one confirmation is
