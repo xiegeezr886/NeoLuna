@@ -1,0 +1,23 @@
+[Unit]
+Description=NeoLuna gateway keepalive (planned restarts, restart after a kick)
+After=network-online.target
+
+[Service]
+Type=simple
+User=Neoluna
+WorkingDirectory=/home/Neoluna/NeoLuna
+Environment=NEOLUNA_HOME=/home/Neoluna/NeoLuna
+Environment=NEOLUNA_CONFIG=config.wsl.local.json
+Environment=NEOLUNA_PLANNED_SECONDS=6600
+Environment=NEOLUNA_MIN_GAP_SECONDS=300
+Environment=NEOLUNA_OFFLINE_GRACE_SECONDS=180
+# The gateway is started from inside this unit, so it lives in the unit's cgroup.
+# KillMode=process keeps a `systemctl restart` of the watchdog from taking the
+# running session down with it (that mistake cost the 12:44 session on 2026-12-06).
+KillMode=process
+ExecStart=/bin/bash /mnt/c/Users/OMEN/Documents/NeoLuna/scripts/gateway-keepalive.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

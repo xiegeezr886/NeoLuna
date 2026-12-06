@@ -115,6 +115,13 @@ while true; do
         sleep 2
         start_gateway
       fi
+    elif [ "$state" = "awaiting_user" ]; then
+      # A QR is on screen waiting for a phone. Restarting now would replace it
+      # under the operator's nose, so this counts as a session in progress.
+      if [ "$offline_since" -ne 0 ]; then
+        log 'a QR is waiting: leaving it alone'
+      fi
+      offline_since=0
     else
       # The process can outlive its session: when the server ends one, the
       # gateway keeps running and says offline, and nothing reconnects by itself.

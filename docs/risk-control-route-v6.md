@@ -210,3 +210,11 @@ v5 §2 的预测——"要真正改变判定，只能换承载内核"——没�
 ### 11.4 换承载内核：本机条件
 
 `Get-VMSwitch` 不存在（未启用 Hyper-V 管理工具），没有 TAP/Wintun 适配器，没有 Docker；网络只有 WSL 的 `vEthernet`、WLAN（192.168.2.6，出口 122.238.147.195）和 UsbNcm。要把「真正 Linux 的 TCP/IP 栈」送到服务端面前，三条路：装 TAP-Windows 驱动并用 Windows 桥接把 QEMU 客机接到物理网段；启用 Hyper-V 建外部交换机跑 VM；或换一台真的 Linux 机器/云主机。三者都要动本机网络或管理员权限，尚未执行。
+
+### 11.5 看门狗的三条规矩（2026-12-06 12:50 定稿）
+
+1. **`awaiting_user` 不动。** 二维码停在屏幕上时重启网关，等于把已经举到人眼前的码换掉。原来的实现把「不是 online」都当成「没有会话」，12:43 就在扫码期间把码换了一次；现在只有 `offline`/`stopped` 才进入 180 秒宽限后的重启逻辑。
+2. **重启看门狗不能杀掉网关。** 网关是看门狗服务 cgroup 的子进程，`systemctl restart` 默认会连带杀死它——12:44 那次已经扫码上线的会话就是这么没的。单元里加了 `KillMode=process`（仓库中保存为 `scripts/neoluna-gateway-keepalive.service`）。
+3. **登录上限按「需要扫码」来定。** 2 次/小时在二维码流程下太紧：一张没人扫的码 + 一次重试就把整小时锁死（12:2x–13:2x 连续 `LOGIN_BUDGET`）。现在 `loginsPerHour: 4`、`loginMinIntervalMs: 60000`，仍然是有上限的节奏，但够一次扫码和几次重试。
+
+`LOGIN_BUDGET` 现在会以自己的名字出现在日志里（见 §11.3），看门狗也会读 `login_not_before` 等着，不再撞墙。
