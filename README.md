@@ -7,7 +7,7 @@
 <p><strong>把机器人接在 QQ 客户端之外。</strong><br>
 为普通 QQ 个人号接入 OneBot v11 的独立网关 · 纯外置、不注入</p>
 
-[![version](https://img.shields.io/badge/version-0.13.0-087dbf?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/commits/main) [![OneBot](https://img.shields.io/badge/OneBot-v11-2757ad?style=flat-square)](https://11.onebot.dev/) [![Node.js](https://img.shields.io/badge/node-%3E%3D24-3c873a?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/en/about/previous-releases) [![QQ 个人号](https://img.shields.io/badge/QQ-%E4%B8%AA%E4%BA%BA%E5%8F%B7-12b7f5?style=flat-square&logo=tencentqq&logoColor=white)](#后端) [![acidify](https://img.shields.io/badge/acidify-%E7%BA%AF%E5%A4%96%E7%BD%AE%20%C2%B7%20%E4%B8%8D%E6%B3%A8%E5%85%A5-475569?style=flat-square)](#后端)
+[![version](https://img.shields.io/badge/version-0.14.0-087dbf?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/commits/main) [![OneBot](https://img.shields.io/badge/OneBot-v11-2757ad?style=flat-square)](https://11.onebot.dev/) [![Node.js](https://img.shields.io/badge/node-%3E%3D24-3c873a?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/en/about/previous-releases) [![QQ 个人号](https://img.shields.io/badge/QQ-%E4%B8%AA%E4%BA%BA%E5%8F%B7-12b7f5?style=flat-square&logo=tencentqq&logoColor=white)](#后端) [![acidify](https://img.shields.io/badge/acidify-%E7%BA%AF%E5%A4%96%E7%BD%AE%20%C2%B7%20%E4%B8%8D%E6%B3%A8%E5%85%A5-475569?style=flat-square)](#后端)
 
 [![GitHub stars](https://img.shields.io/github/stars/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/stargazers) [![GitHub forks](https://img.shields.io/github/forks/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/fork) [![GitHub issues](https://img.shields.io/github/issues/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/issues) [![GitHub last commit](https://img.shields.io/github/last-commit/xiegeezr886/NeoLuna?style=flat-square)](https://github.com/xiegeezr886/NeoLuna/commits/main)
 
@@ -48,7 +48,7 @@
 
 ```text
 Neoluna 状态
-版本: 0.13.0
+版本: 0.14.0
 平台: win32-x64
 运行时长: 5 小时 20 分钟
 ```
@@ -98,7 +98,7 @@ node src/cli.js --live --config config.local.json
 | `pnpm console` | 本地网页控制台，见[本机环境的 AstrBot 与网页控制台](#本机环境的-astrbot-与网页控制台) |
 | `pnpm start --live` | 使用 `config.local.json` 启动 Acidify；不带 `--live` 不会登录 |
 
-`pnpm report` 读取账号目录的下线与会话快照，输出下线分类、在线时长、票据年龄、传输计数和本次会话的风险计数；同时汇总 `offline-history.jsonl`（每次会话结束一行），给出被踢会话时长的中位数与离散度，并给出 `fixed_boundary`（像票据/定时边界）、`variable`（像评分判定）、`insufficient_data`（样本不足）的判读。只读本地文件，不联网。默认目录是 `data/`，其他账号用 `node scripts/session-report.js --data data/live-[ACCOUNT]`，`--json` 便于脚本处理。
+`pnpm report` 读取账号目录的下线与会话快照，输出下线分类、在线时长、票据年龄、传输计数和本次会话的风险计数；同时汇总 `offline-history.jsonl`（每次会话结束一行），给出被踢会话时长的中位数与离散度，并给出 `fixed_boundary`（像票据/定时边界）、`variable`（像评分判定）、`insufficient_data`（样本不足）的判读。加 `--sessions` 会把被汇总的每一次会话结束逐行打出来（时间、在线时长、票据年龄、分类、`push_state`），聚合结论因此可以逐条复核。只读本地文件，不联网。默认目录是 `data/`，其他账号用 `node scripts/session-report.js --data data/live-[ACCOUNT]`，`--json` 便于脚本处理（`--sessions` 时同一份数组在 `ledger` 字段）。
 
 `pnpm traffic` 读取同一个目录下的 `traffic.json`，回答一个更具体的问题：**这个进程到底往外发了多少请求**。它按动作族（`members` / `profile` / `lists` / `messages`）给出平均每小时、近一小时与每分钟峰值，并给出读缓存吸收了多少重复查询。判定阈值（默认 300/h 警告、1000/h 严重）是本项目自己的护栏，不是腾讯公布的参数；达到严重级别时脚本以退出码 1 结束。
 
