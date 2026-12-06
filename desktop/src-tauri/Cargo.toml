@@ -1,6 +1,6 @@
 [package]
 name = "neoluna-desktop"
-version = "0.13.0"
+version = "0.14.0"
 description = "NeoLuna desktop console: the local web console in a window, a system tray and the QR window"
 edition = "2024"
 rust-version = "1.94"
