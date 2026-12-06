@@ -23,15 +23,18 @@ login-qr*.png
 .env.*
 promo/
 
-# signer/ 的源码随仓库发布（归档要靠它构建）；只忽略运行期产物。
+# signer/ 鐨勬簮鐮侀殢浠撳簱鍙戝竷锛堝綊妗ｈ闈犲畠鏋勫缓锛夛紱鍙拷鐣ヨ繍琛屾湡浜х墿銆?
 signer/__pycache__/
 signer/*.pyc
 signer/signer.token
 signer/MODULE-NOT-BUNDLED.txt
 
-# 本机临时抓取物：浏览器配置目录（含 Cookie）、会话导出与访问码
+# 鏈満涓存椂鎶撳彇鐗╋細娴忚鍣ㄩ厤缃洰褰曪紙鍚?Cookie锛夈€佷細璇濆鍑轰笌璁块棶鐮?
 _zcode/
 _extract.py
 zcode_share.json
 
 dist/
+
+# The desktop shell looks for its own Node here (a 90 MB binary, not a source file).
+runtime/

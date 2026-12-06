@@ -3,6 +3,9 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Phase } from './i18n'
 
+/** What the window's close button does. `ask` shows the dialog. */
+export type CloseMode = 'ask' | 'tray' | 'quit'
+
 /** What `/api/qr` of the console server reports, plus the phase the shell adds. */
 export interface QrState {
   present: boolean
@@ -21,6 +24,8 @@ export interface DesktopStatus {
   port: number
   console_url: string | null
   close_to_tray: boolean
+  /** What the close button does: ask, go to the tray, or quit. */
+  close_mode: CloseMode
   minimize_to_tray: boolean
   qr_sound: boolean
   version: string
@@ -80,6 +85,11 @@ export const status = () => invoke<DesktopStatus>('desktop_status')
 export const retry = () => invoke<void>('desktop_retry')
 export const hideToTray = () => invoke<void>('desktop_hide')
 export const exitApp = () => invoke<void>('desktop_exit')
+/** The answer from the close dialog; `remember` stops the question next time. */
+export const closeChoice = (mode: CloseMode, remember: boolean) =>
+  invoke<void>('desktop_close_choice', { mode, remember })
+/** What the close button should do from now on; `ask` brings the dialog back. */
+export const setCloseMode = (mode: CloseMode) => invoke<void>('desktop_set_close_mode', { mode })
 export const currentQr = () => invoke<QrState>('qr_current')
 export const overview = () => invoke<ConsoleOverview>('console_overview')
 export const actions = () => invoke<ConsoleAction[]>('console_actions')
@@ -90,5 +100,9 @@ export const exportEvents = (name: string, json: string) => invoke<string>('cons
 /** `handler` runs again whenever the shell polls a change. */
 export const onQrState = (handler: (state: QrState) => void): Promise<UnlistenFn> =>
   listen<QrState>('qr://state', event => handler(event.payload))
+
+/** The window's close button was pressed and the shell is asking what to do. */
+export const onCloseAsked = (handler: () => void): Promise<UnlistenFn> =>
+  listen('desktop://close-asked', () => handler())
 
 export const closeWindow = () => getCurrentWindow().close()

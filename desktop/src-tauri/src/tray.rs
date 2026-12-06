@@ -13,6 +13,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
+use crate::settings::CloseMode;
 use crate::shell;
 
 const TRAY_ID: &str = "main";
@@ -21,7 +22,9 @@ struct TrayLabels {
     show: &'static str,
     hide: &'static str,
     qr: &'static str,
-    close_to_tray: &'static str,
+    close_ask: &'static str,
+    close_tray: &'static str,
+    close_quit: &'static str,
     minimize_to_tray: &'static str,
     qr_sound: &'static str,
     quit: &'static str,
@@ -33,7 +36,9 @@ fn tray_labels(locale: &str) -> TrayLabels {
             show: "显示 NeoLuna 控制台",
             hide: "隐藏到托盘",
             qr: "显示二维码",
-            close_to_tray: "关闭窗口时最小化到托盘",
+            close_ask: "关闭窗口时询问",
+            close_tray: "关闭窗口时收进托盘",
+            close_quit: "关闭窗口时退出",
             minimize_to_tray: "最小化时收进托盘",
             qr_sound: "二维码出现时响铃",
             quit: "退出",
@@ -43,7 +48,9 @@ fn tray_labels(locale: &str) -> TrayLabels {
             show: "顯示 NeoLuna 主控台",
             hide: "隱藏到系統匣",
             qr: "顯示 QR 碼",
-            close_to_tray: "關閉視窗時最小化到系統匣",
+            close_ask: "關閉視窗時詢問",
+            close_tray: "關閉視窗時收進系統匣",
+            close_quit: "關閉視窗時結束",
             minimize_to_tray: "最小化時收進系統匣",
             qr_sound: "QR 碼出現時響鈴",
             quit: "結束",
@@ -53,7 +60,9 @@ fn tray_labels(locale: &str) -> TrayLabels {
             show: "Show the NeoLuna console",
             hide: "Hide to tray",
             qr: "Show the QR code",
-            close_to_tray: "Close to the tray",
+            close_ask: "Ask when closing",
+            close_tray: "Close to the tray",
+            close_quit: "Quit when closing",
             minimize_to_tray: "Minimize to the tray",
             qr_sound: "Ring when a QR code appears",
             quit: "Quit",
@@ -120,15 +129,17 @@ fn rebuild_tray_menu(app: &AppHandle) -> Result<(), String> {
         MenuItem::with_id(app, "show", labels.show, true, None::<&str>).map_err(|error| error.to_string())?;
     let hide = MenuItem::with_id(app, "hide", labels.hide, shell::main_visible(app), None::<&str>)
         .map_err(|error| error.to_string())?;
-    let close_to_tray = CheckMenuItem::with_id(
-        app,
-        "close-to-tray",
-        labels.close_to_tray,
-        true,
-        settings.close_to_tray,
-        None::<&str>,
-    )
-    .map_err(|error| error.to_string())?;
+    // The close button's three answers, one ticked: the page shows the same
+    // choice, and the dialog's "remember" writes the same field.
+    let mode = settings.close_mode();
+    let close_ask = CheckMenuItem::with_id(app, "close-ask", labels.close_ask, true, mode == CloseMode::Ask, None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let close_tray =
+        CheckMenuItem::with_id(app, "close-tray", labels.close_tray, true, mode == CloseMode::Tray, None::<&str>)
+            .map_err(|error| error.to_string())?;
+    let close_quit =
+        CheckMenuItem::with_id(app, "close-quit", labels.close_quit, true, mode == CloseMode::Quit, None::<&str>)
+            .map_err(|error| error.to_string())?;
     let minimize_to_tray = CheckMenuItem::with_id(
         app,
         "minimize-to-tray",
@@ -155,7 +166,9 @@ fn rebuild_tray_menu(app: &AppHandle) -> Result<(), String> {
     }
     items.extend_from_slice(&[
         &first_separator,
-        &close_to_tray,
+        &close_ask,
+        &close_tray,
+        &close_quit,
         &minimize_to_tray,
         &qr_sound,
         &second_separator,
@@ -178,11 +191,14 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
         }
         "hide" => shell::hide_main(app),
         "qr" => shell::show_qr(app),
-        "close-to-tray" => {
+        "close-ask" | "close-tray" | "close-quit" => {
+            let mode = match id {
+                "close-tray" => CloseMode::Tray,
+                "close-quit" => CloseMode::Quit,
+                _ => CloseMode::Ask,
+            };
             let desktop = app.state::<shell::Desktop>();
-            let mut settings = desktop.settings.get();
-            settings.close_to_tray = !settings.close_to_tray;
-            desktop.settings.set(settings);
+            desktop.settings.set(desktop.settings.get().with_close_mode(mode));
             schedule_tray_menu_update(app);
         }
         "minimize-to-tray" => {

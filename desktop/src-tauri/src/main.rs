@@ -68,6 +68,8 @@ fn main() {
             shell::desktop_retry,
             shell::desktop_hide,
             shell::desktop_exit,
+            shell::desktop_close_choice,
+            shell::desktop_set_close_mode,
             shell::qr_current,
             shell::console_overview,
             shell::console_actions,

@@ -7,12 +7,13 @@ import LogOutIcon from './vendor/axolotl/icons/log-out.svg'
 import TriangleAlertIcon from './vendor/axolotl/icons/triangle-alert.svg'
 import logo from './assets/logo.svg?url'
 import { t } from './i18n'
-import { exitApp, hideToTray, retry, status, type DesktopStatus } from './bridge'
+import { exitApp, hideToTray, retry, status, onCloseAsked, closeChoice, type CloseMode, type DesktopStatus } from './bridge'
 import { refresh, store } from './console/data'
 import { onEscape } from './console/escape'
 import { pageForHash, type PageId } from './console/navigation'
 import { editingNavigation, narrow, navOpen, pinned, presenting, refreshMs, collapsed } from './console/preferences'
 import WindowControls from './vendor/axolotl/WindowControls.vue'
+import CloseDialog from './components/CloseDialog.vue'
 import AppSidebar from './console/components/AppSidebar.vue'
 import AppTopbar from './console/components/AppTopbar.vue'
 import ActionsPage from './console/pages/ActionsPage.vue'
@@ -25,6 +26,14 @@ import SettingsPage from './console/pages/SettingsPage.vue'
 // it is, the status card says what is happening; then the console takes over.
 const native = '__TAURI_INTERNALS__' in window
 const state = ref<DesktopStatus | null>(null)
+// The close button asks once, and the answer can be remembered: this page owns
+// the question, the shell owns the answer.
+const asking = ref(false)
+let offClose: (() => void) | undefined
+function answerClose(mode: CloseMode, remember: boolean) {
+  asking.value = false
+  void closeChoice(mode, remember)
+}
 // The phases in which nothing will happen by itself: a warning is shown, and "Retry" offered.
 const stuck = computed(() => !!state.value && ['failed', 'no-home', 'no-node'].includes(state.value.phase))
 // Once the console has read something it stays up while the shell brings the
@@ -85,17 +94,20 @@ watch(narrow, value => {
 onMounted(() => {
   window.addEventListener('hashchange', follow)
   offEscape = onEscape(() => {
-    if (presenting.value) presenting.value = false
+    if (asking.value) asking.value = false
+    else if (presenting.value) presenting.value = false
   })
   if (!native) return
   void poll()
   timer = setInterval(poll, 1000)
   // Between reads, "3 小时前" keeps up with the clock.
   clock = setInterval(() => (store.now = Date.now()), 30000)
+  void onCloseAsked(() => (asking.value = true)).then(off => (offClose = off))
 })
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', follow)
   offEscape?.()
+  offClose?.()
   clearInterval(timer)
   clearInterval(reading)
   clearInterval(clock)
@@ -174,5 +186,7 @@ onBeforeUnmount(() => {
     <div v-if="presenting" class="drag-strip" data-tauri-drag-region>
       <button class="present-exit" type="button" @click="presenting = false">{{ t('top.exitPresent') }}</button>
     </div>
+    <!-- The close button's question, over everything. -->
+    <CloseDialog v-if="asking" @answer="answerClose" @cancel="asking = false" />
   </div>
 </template>

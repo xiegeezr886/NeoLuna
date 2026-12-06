@@ -31,7 +31,7 @@ use crate::{
     qr::{self, Action},
     ring,
     server::{self, Missing, Step, Target},
-    settings::Store,
+    settings::{CloseMode, Store},
     tray,
     window_state,
 };
@@ -69,6 +69,9 @@ pub struct Status {
     pub detail: Option<String>,
     pub port: u16,
     pub console_url: Option<String>,
+    /// What the close button does, and whether it asks first.
+    pub close_mode: crate::settings::CloseMode,
+    /// Kept for pages written before `close_mode`: true only in `Tray` mode.
     pub close_to_tray: bool,
     pub minimize_to_tray: bool,
     pub qr_sound: bool,
@@ -301,11 +304,38 @@ pub fn desktop_status(app: AppHandle) -> Status {
         detail: locked(&desktop.detail).clone(),
         port: desktop.launch.port,
         console_url: (phase == Phase::Up).then(|| desktop.endpoint.url()),
-        close_to_tray: desktop.settings.get().close_to_tray,
+        close_mode: desktop.settings.get().close_mode(),
+        close_to_tray: desktop.settings.get().close_mode() == CloseMode::Tray,
         minimize_to_tray: desktop.settings.get().minimize_to_tray,
         qr_sound: desktop.settings.get().qr_sound,
         version: app.package_info().version.to_string(),
     }
+}
+
+/// The answer from the close dialog. `remember` writes it down and the tray menu
+/// follows; without it the answer applies to this exit alone.
+#[tauri::command]
+pub fn desktop_close_choice(app: AppHandle, mode: CloseMode, remember: bool) {
+    if remember {
+        let desktop = app.state::<Desktop>();
+        desktop.settings.set(desktop.settings.get().with_close_mode(mode));
+        tray::schedule_tray_menu_update(&app);
+    }
+    match mode {
+        CloseMode::Tray => hide_main(&app),
+        CloseMode::Quit => exit(&app),
+        // "Ask" is a setting, not an answer; the dialog has already been shown.
+        CloseMode::Ask => {}
+    }
+}
+
+/// What the close button should do from now on, from the settings page or the
+/// tray menu. `Ask` brings the dialog back.
+#[tauri::command]
+pub fn desktop_set_close_mode(app: AppHandle, mode: CloseMode) {
+    let desktop = app.state::<Desktop>();
+    desktop.settings.set(desktop.settings.get().with_close_mode(mode));
+    tray::schedule_tray_menu_update(&app);
 }
 
 #[tauri::command]
@@ -502,12 +532,22 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         let handle = app.clone();
         move |event| match event {
             WindowEvent::CloseRequested { api, .. } => {
-                // In the tray the window stays alive for the next QR. Closing
-                // for real is what the tray's "Quit" is for.
+                // Three answers. Asking goes to the page, which shows the dialog;
+                // leaving for the tray keeps the window alive for the next QR;
+                // quitting ends the program (the tray's "Quit" does the same).
                 let desktop = handle.state::<Desktop>();
-                if !desktop.exiting() && desktop.settings.get().close_to_tray {
-                    api.prevent_close();
-                    hide_main(&handle);
+                if !desktop.exiting() {
+                    match desktop.settings.get().close_mode() {
+                        CloseMode::Ask => {
+                            api.prevent_close();
+                            let _ = handle.emit("desktop://close-asked", ());
+                        }
+                        CloseMode::Tray => {
+                            api.prevent_close();
+                            hide_main(&handle);
+                        }
+                        CloseMode::Quit => exit(&handle),
+                    }
                 }
                 save_window(&handle);
             }

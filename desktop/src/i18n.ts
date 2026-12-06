@@ -251,6 +251,18 @@ const messages = {
     'The tray and window shell come from Axolotl Launcher, the icons from Lucide; this program is released under GPL-3.0-only.',
   ],
   'set.about.licences': ['查看许可全文', '檢視授權全文', 'View the licence texts'],
+  // The close button's three answers, and the dialog that asks which one.
+  'set.close': ['关闭窗口时', '關閉視窗時', 'When closing the window'],
+  'set.close.sub': ['询问，或直接收进托盘、退出', '詢問，或直接收進系統匣、結束', 'Ask, hide to the tray, or quit'],
+  'set.close.ask': ['询问', '詢問', 'Ask'],
+  'set.close.tray': ['收进托盘', '收進系統匣', 'Tray'],
+  'set.close.quit': ['退出', '結束', 'Quit'],
+  'close.title': ['选择关闭 NeoLuna 的方式', '選擇關閉 NeoLuna 的方式', 'How should NeoLuna close?'],
+  'close.sub': ['收进托盘时，网关仍在后台运行，二维码来时照常弹窗响铃。', '收進系統匣時，閘道仍在背景執行，二維碼來時照常彈窗響鈴。', 'In the tray the gateway keeps running, and a QR still opens its window and rings.'],
+  'close.remember': ['记住我的选择', '記住我的選擇', 'Remember my choice'],
+  'close.quit': ['直接关闭', '直接關閉', 'Quit now'],
+  'close.tray': ['隐藏至托盘', '隱藏到系統匣', 'Hide to tray'],
+  'close.hint': ['之后可以在「系统设置」或托盘菜单里改', '之後可在「系統設定」或系統匣選單裡改', 'Change this later in Settings or the tray menu'],
 } as const satisfies Record<string, readonly [string, string, string]>
 
 export type MessageKey = keyof typeof messages

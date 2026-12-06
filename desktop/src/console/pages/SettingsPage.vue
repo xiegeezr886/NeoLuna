@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { t } from '../../i18n'
+import { setCloseMode, status, type CloseMode } from '../../bridge'
 import { store } from '../data'
 import { editingNavigation, pinned, REFRESH_CHOICES, refreshMs } from '../preferences'
 import Icon from '../components/Icon.vue'
@@ -43,6 +44,27 @@ const licences = [
   { name: 'Lucide icons · ISC', text: lucide },
 ]
 const licencesOpen = ref(false)
+
+// The close button's behaviour lives in the shell, not in this page: the page
+// reads it once and writes it back when the operator picks another answer.
+const native = '__TAURI_INTERNALS__' in window
+const closeMode = ref<CloseMode>('ask')
+const closeOptions: { value: CloseMode; label: string }[] = [
+  { value: 'ask', label: t('set.close.ask') },
+  { value: 'tray', label: t('set.close.tray') },
+  { value: 'quit', label: t('set.close.quit') },
+]
+function chooseCloseMode(event: Event) {
+  const mode = (event.target as HTMLSelectElement).value as CloseMode
+  closeMode.value = mode
+  void setCloseMode(mode)
+}
+onMounted(() => {
+  if (!native) return
+  void status()
+    .then(value => (closeMode.value = value.close_mode))
+    .catch(() => {})
+})
 </script>
 
 <template>
@@ -68,6 +90,18 @@ const licencesOpen = ref(false)
           <div class="row-control">
             <select class="select" :aria-label="t('set.refresh')" :value="refreshMs" @change="setRefresh">
               <option v-for="option in refreshOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </div>
+        </div>
+        <div v-if="native" class="row">
+          <span class="icon-chip"><Icon name="x" :size="16" /></span>
+          <div class="row-text">
+            <p class="row-title">{{ t('set.close') }}</p>
+            <p class="row-sub">{{ t('set.close.sub') }}</p>
+          </div>
+          <div class="row-control">
+            <select class="select" :aria-label="t('set.close')" :value="closeMode" @change="chooseCloseMode">
+              <option v-for="option in closeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
           </div>
         </div>
