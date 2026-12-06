@@ -136,3 +136,43 @@ GET /health  (Bearer)                                -> ready=true, version=3.2.
 ### 诊断
 
 `pnpm probe:signer --config config.signer.local.json` 是项目自带的探针，但它对配置比网关更严格（要完整 AppInfo、协议身份与签名策略都满足），随手写的临时配置会被判 `PROBE_CONFIG_INVALID`——2026-12-06 试过一次就是这样；用仓库里的示例配置加真实 token 再跑。更硬的证据是网关本身：它在线就说明每条请求都签过了。
+
+### 隧道方案（选项 1，2026-12-06 实测通过）
+
+签名服务保持只监听回环，网关那端用 `ssh -L` 把它搬到自己的 `127.0.0.1`。这样隔离一个字都不用改。
+
+**签名侧**（本机 = Windows + WSL）：
+
+- 服务仍在 WSL 的 `127.0.0.1:8080`，systemd 仍是 `IPAddressAllow=127.0.0.0/8 ::1/128`；
+- 新增 SSH 端点：WSL 里装了 `openssh-server`，`/etc/ssh/sshd_config.d/neoluna.conf` 只开密钥登录（`PasswordAuthentication no`、`PermitRootLogin no`、`AllowTcpForwarding yes`、`ListenAddress 0.0.0.0`），`systemctl enable --now ssh`；
+- 隧道密钥：Windows 的 `%USERPROFILE%\.ssh
+eoluna_signer`（公钥已写进 WSL 的 `~/.ssh/authorized_keys`）。
+
+**网关侧**：
+
+```bash
+# macOS / Linux / Android(Termux) —— 签名主机在 192.168.2.x 或私有网
+ssh -N -L 18081:127.0.0.1:8080 Neoluna@<签名主机>
+# 然后 acidify.signer.url = "http://127.0.0.1:18081/"
+```
+
+```powershell
+# Windows 原生网关：不需要隧道
+# WSL 的 localhost 转发已经把 127.0.0.1:8080 暴露给 Windows
+Invoke-WebRequest http://127.0.0.1:8080/health -Headers @{ Authorization = "Bearer $env:NEOLUNA_SIGNER_TOKEN" }
+```
+
+**实测**（2026-12-06 11:43）：Windows 上 `ssh -N -f -i ~/.ssh/neoluna_signer -L 18081:127.0.0.1:8080 Neoluna@172.21.239.2`，随后
+
+```
+GET http://127.0.0.1:18081/health  (Bearer)
+-> 200 {"ready":true,"version":"3.2.35-54395","module_sha256":"dc5209e2…328"}
+```
+
+**还差的最后一跳（需要管理员）**：WSL 的 sshd 只挂在 WSL 的 NAT 地址（`172.21.x`，每次启动会变），局域网里的设备够不到。三种补法：
+
+1. Windows 上开 OpenSSH Server（`Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`，管理员），设备直接隧道到 `192.168.2.6:22`——最稳，不随 WSL 地址变；
+2. `netsh interface portproxy add v4tov4 listenport=2222 connectaddress=<WSL IP> connectport=22`（管理员，WSL 重启后要改）；
+3. 把两边都放进 Tailscale，隧道打到 `100.x` 地址（不需要管理员）。
+
+**不要**把签名服务本身绑到 0.0.0.0 或公网——隧道方案的全部价值就在于服务始终只在回环上。
