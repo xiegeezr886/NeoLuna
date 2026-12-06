@@ -50,6 +50,21 @@ export function parseHistory(text) {
   return records;
 }
 
+// The aggregate hides which sessions produced it. A median over fourteen ends is
+// only checkable if every row can be read back, and the row that decides the
+// reading is usually one specific session. `time` is written in seconds, so a
+// row that already carries milliseconds is normalised here instead of being
+// printed as year 58897.
+export function sessionLedger(records, { limit = 500 } = {}) {
+  return records.slice(-limit).map(record => ({
+    at: record.time > 1e11 ? record.time : record.time * 1000,
+    category: record.category ?? 'UNKNOWN',
+    online_ms: Number.isFinite(record.online_ms) ? record.online_ms : null,
+    credential_age_ms: Number.isFinite(record.credential_age_ms) ? record.credential_age_ms : null,
+    push_state: record.push_state ?? null
+  }));
+}
+
 const stats = values => {
   if (!values.length) return { count: 0, median: null, mean: null, min: null, max: null, spread: null };
   const sorted = [...values].sort((a, b) => a - b);

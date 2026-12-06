@@ -102,6 +102,26 @@ test('session report keeps kicks from two signing scopes apart', async t => {
     { sessions: 2, kicked: 2, verification: 0, categories: { KICKED_SESSION_EXPIRED: 2 } });
 });
 
+test('session report lists the ends behind its verdict when asked', async t => {
+  const directory = temporary(t);
+  writeFileSync(join(directory, 'offline-history.jsonl'), [
+    JSON.stringify({ time: 1796539478, category: 'KICKED_NO_TEXT', online_ms: 126000, credential_age_ms: 132000, push_state: 'EMPTY' }),
+    JSON.stringify({ time: 1796557487, category: 'KICKED_SESSION_EXPIRED', online_ms: 7946493, credential_age_ms: 2632868, push_state: 'TEXT' })
+  ].join('\n'));
+  const { code, out } = await run(['--data', directory, '--sessions']);
+  assert.equal(code, 0);
+  assert.match(out, /Sessions\s+2 end\(s\)/);
+  assert.match(out, /online 132m 26s\s+ticket 43m 53s\s+KICKED_SESSION_EXPIRED\s+TEXT/);
+  assert.match(out, /online 2m 6s\s+ticket 2m 12s\s+KICKED_NO_TEXT\s+EMPTY/);
+  const asJson = await run(['--data', directory, '--sessions', '--json']);
+  assert.deepEqual(JSON.parse(asJson.out).ledger.map(row => row.category), ['KICKED_NO_TEXT', 'KICKED_SESSION_EXPIRED']);
+  // Without the flag the report stays a summary: the table is fourteen rows of
+  // noise for anyone who only wants the verdict.
+  const plain = await run(['--data', directory]);
+  assert.doesNotMatch(plain.out, /Sessions\s+\d+ end\(s\)/);
+  assert.equal(JSON.parse((await run(['--data', directory, '--json'])).out).ledger, undefined);
+});
+
 test('session report fails clearly with no diagnostics and with invalid JSON', async t => {
   const directory = temporary(t);
   const empty = await run(['--data', directory]);

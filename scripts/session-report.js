@@ -1,14 +1,17 @@
 import { parseArgs } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseHistory, summarizeHistory } from '../src/offline-history.js';
+import { parseHistory, sessionLedger, summarizeHistory } from '../src/offline-history.js';
 import { compareScope } from '../src/signing-scope.js';
 
 // Reads the account's own diagnostic files and prints a bounded, secret-free
 // summary. It never contacts QQ, the signer, or the gateway.
 const { values } = parseArgs({ options: {
   data: { type: 'string', default: 'data' },
-  json: { type: 'boolean', default: false }
+  json: { type: 'boolean', default: false },
+  // One line per session end. The aggregate verdict is a reading of these rows,
+  // so being able to see the rows is what makes the verdict auditable.
+  sessions: { type: 'boolean', default: false }
 } });
 
 const directory = resolve(values.data);
@@ -21,8 +24,9 @@ const read = name => {
 
 const offline = read('last-offline.json'), health = read('session-health.json');
 const historyPath = resolve(directory, 'offline-history.jsonl');
-const history = existsSync(historyPath)
-  ? summarizeHistory(parseHistory(readFileSync(historyPath, 'utf8'))) : null;
+const historyRecords = existsSync(historyPath) ? parseHistory(readFileSync(historyPath, 'utf8')) : [];
+const history = existsSync(historyPath) ? summarizeHistory(historyRecords) : null;
+const ledger = values.sessions ? sessionLedger(historyRecords) : null;
 // What scripts/signing-scope.js recorded before the scope changed. Reading it next
 // to the session snapshot is the difference between "the scope is bad" and "the
 // scope on paper was not the one on the wire".
@@ -54,6 +58,14 @@ if (!offline && !health && !history) {
   const limitsOff = risk?.enabled === false && (!safety?.policy || Object.values(safety.policy).every(value => value === 0));
   const minutes = ms => ms === null ? 'unknown' : `${Math.floor(ms / 60000)}m ${Math.round(ms % 60000 / 1000)}s`;
   const iso = ms => Number.isFinite(ms) ? new Date(ms).toISOString() : 'unknown';
+  // Local time, not ISO: these rows are read next to a phone's notification log,
+  // and an eight-hour offset would make a matching sample look like a different one.
+  const pad = value => String(value).padStart(2, '0');
+  const clock = ms => {
+    if (!Number.isFinite(ms)) return 'unknown';
+    const at = new Date(ms);
+    return `${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
+  };
 
   const report = {
     data_dir: directory,
@@ -76,6 +88,7 @@ if (!offline && !health && !history) {
     signing_baseline: baseline && !baseline.invalid ? { time: iso(baseline.time), signing: baseline.signing ?? null,
       comparison: compareScope(snapshot?.signing ?? null, baseline) } : null,
     history,
+    ...(ledger ? { ledger } : {}),
     notes: []
   };
 
@@ -151,6 +164,14 @@ if (!offline && !health && !history) {
       console.log(`History             ${history.sessions} session(s), ${history.kicked} kicked, ${history.planned_stops} planned stop(s), `
         + `median kicked session ${median}, spread ${history.duration.spread ?? 'unknown'}, verdict ${history.verdict}`);
       if (history.lifetime_hint !== null) console.log(`Ticket boundary     shortest server-ended session at ${Math.floor(history.lifetime_hint / 60000)}m ticket age; renewal is scheduled inside it`);
+    }
+    if (ledger) {
+      console.log(`Sessions            ${ledger.length} end(s), oldest first: online / ticket age / category / push_state`);
+      for (const row of ledger) {
+        // The date is what tells two samples of the same length apart.
+        console.log(`  ${clock(row.at)}  online ${minutes(row.online_ms)}  ticket ${minutes(row.credential_age_ms)}  ${row.category}`
+          + `${row.push_state ? `  ${row.push_state}` : ''}`);
+      }
     }
     console.log('Notes');
     for (const note of report.notes) console.log(`- ${note}`);

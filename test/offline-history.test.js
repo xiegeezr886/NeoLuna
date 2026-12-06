@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseHistory, summarizeHistory, ticketLifetimeHint } from '../src/offline-history.js';
+import { parseHistory, sessionLedger, summarizeHistory, ticketLifetimeHint } from '../src/offline-history.js';
 
 const minute = 60000;
 const record = (category, onlineMs, extra = {}) => ({ time: Date.now(), category, online_ms: onlineMs, ...extra });
@@ -78,6 +78,25 @@ test('ticket age is summarised next to session length', () => {
   ]);
   assert.equal(history.ticket.count, 3);
   assert.equal(history.ticket.median, 150 * minute);
+});
+
+test('the ledger keeps one readable row per session end', () => {
+  const rows = sessionLedger([
+    { time: 1796557487, category: 'KICKED_SESSION_EXPIRED', online_ms: 7946493, credential_age_ms: 2632868, push_state: 'TEXT' },
+    // A row that already carries milliseconds must not be read as seconds: that
+    // printed a kick from the year 58897 while diagnosing 2026-12-06.
+    { time: 1796557487000, category: 'PLANNED_STOP' },
+    { time: 1, category: 'KICKED_NO_TEXT', online_ms: 60000 }
+  ]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].at, 1796557487000);
+  assert.equal(rows[1].at, 1796557487000);
+  assert.equal(rows[0].push_state, 'TEXT');
+  // Absent numbers stay absent rather than turning into 0 minutes.
+  assert.equal(rows[1].online_ms, null);
+  assert.equal(rows[1].credential_age_ms, null);
+  assert.equal(rows[2].push_state, null);
+  assert.equal(sessionLedger([{ time: 1 }, { time: 2 }], { limit: 1 }).length, 1);
 });
 
 test('only the most recent sessions are summarised', () => {
