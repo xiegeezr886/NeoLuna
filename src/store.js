@@ -14,6 +14,7 @@ function open(path) {
 export class Store {
   constructor(path, account) {
     this.account = account;
+    this.writes = 0;
     this.db = open(path);
     this.db.exec(`CREATE TABLE IF NOT EXISTS messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id <= 2147483647),
@@ -67,15 +68,29 @@ export class Store {
     this.db.prepare('UPDATE messages SET body=? WHERE account=? AND id=?').run(json({ ...ref, recalled: true }), this.account, id);
   }
   receive(ref, makeEvent) {
-    return this.transaction(() => {
+    const id = this.transaction(() => {
       const id = this.upsertMessage(ref);
       this.db.prepare('INSERT OR IGNORE INTO outbox(account,event_key,body) VALUES(?,?,?)')
         .run(this.account, `message:${id}`, json(makeEvent(id)));
       return id;
     });
+    this.touch();
+    return id;
   }
   pending() { return this.db.prepare('SELECT id,body FROM outbox WHERE account=? AND sent=0 ORDER BY id LIMIT 1').get(this.account); }
   markSent(id) { this.db.prepare('UPDATE outbox SET sent=1 WHERE account=? AND id=?').run(this.account, id); }
+  // The outbox is a queue, not an archive. Without a ceiling an application that
+  // stays disconnected turns every group message into a row that is never read,
+  // and the file grows for as long as the account is online. Sent rows are kept
+  // for the console's event list; unsent rows are capped so a long disconnect
+  // cannot grow the file without bound.
+  touch() { if (++this.writes % 64 === 0) this.pruneOutbox(); }
+  pruneOutbox({ sentLimit = 2000, pendingLimit = 5000 } = {}) {
+    const cut = (flag, limit) => this.db.prepare(`DELETE FROM outbox WHERE account=? AND sent=?
+      AND id < (SELECT id FROM outbox WHERE account=? AND sent=? ORDER BY id DESC LIMIT 1 OFFSET ?)`)
+      .run(this.account, flag, this.account, flag, Math.max(0, limit - 1));
+    return { sent: Number(cut(1, sentLimit).changes), pending: Number(cut(0, pendingLimit).changes) };
+  }
   nextCounter(name, initial = 0n) {
     return this.transaction(() => {
       const row = this.db.prepare('SELECT value FROM counters WHERE account=? AND name=?').get(this.account, name);
@@ -94,6 +109,7 @@ export class Store {
   diagnostic(code) { this.db.prepare('INSERT INTO diagnostics(account,time,code) VALUES(?,?,?)').run(this.account, now(), code); }
   enqueueEvent(body, key = randomUUID()) {
     this.db.prepare('INSERT OR IGNORE INTO outbox(account,event_key,body) VALUES(?,?,?)').run(this.account, `event:${key}`, json(body));
+    this.touch();
   }
   saveRequest(ref) {
     const key = json(ref.kind === 'friend' ? [ref.kind, ref.initiatorUid] : [ref.kind, ref.groupUin, ref.sequence]);

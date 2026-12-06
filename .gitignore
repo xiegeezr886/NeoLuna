@@ -3,6 +3,10 @@ data/
 config.local.json
 config.signer.local.json
 config.*.local.json
+# Local working copies that were renamed to keep them out of the way, and the
+# per-machine desktop configs that point at this machine's directories.
+config.*.bak*
+config.*-wsl.json
 *.log
 *.sqlite*
 .env

@@ -64,3 +64,21 @@ test('reply lookup distinguishes reused QQ sequences by sender and timestamp', (
     assert.equal(store.findMessage('group', '2', '9'), null);
   } finally { store.close(); }
 });
+
+test('outbox is a bounded queue: the newest rows survive and old rows are pruned', () => {
+  const store = new Store(':memory:', '1');
+  try {
+    const insert = (sent, n) => {
+      const stmt = store.db.prepare('INSERT INTO outbox(account,event_key,body,sent) VALUES(?,?,?,?)');
+      for (let i = 0; i < n; i++) stmt.run('1', `${sent}:${i}`, '{}', sent);
+    };
+    insert(0, 6000); insert(1, 2500);
+    const removed = store.pruneOutbox({ sentLimit: 2000, pendingLimit: 5000 });
+    assert.deepEqual(removed, { sent: 500, pending: 1000 });
+    assert.equal(store.db.prepare('SELECT COUNT(*) n FROM outbox WHERE sent=0').get().n, 5000);
+    assert.equal(store.db.prepare('SELECT COUNT(*) n FROM outbox WHERE sent=1').get().n, 2000);
+    assert.equal(store.db.prepare('SELECT event_key FROM outbox WHERE sent=0 ORDER BY id DESC LIMIT 1').get().event_key, '0:5999');
+    // A no-op prune leaves everything alone.
+    assert.deepEqual(store.pruneOutbox({ sentLimit: 2000, pendingLimit: 5000 }), { sent: 0, pending: 0 });
+  } finally { store.close(); }
+});
