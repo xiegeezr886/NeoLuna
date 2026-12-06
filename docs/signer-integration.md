@@ -176,3 +176,31 @@ GET http://127.0.0.1:18081/health  (Bearer)
 3. 把两边都放进 Tailscale，隧道打到 `100.x` 地址（不需要管理员）。
 
 **不要**把签名服务本身绑到 0.0.0.0 或公网——隧道方案的全部价值就在于服务始终只在回环上。
+
+### 局域网接入：实测通过的两种（2026-12-06 12:29）
+
+WSL 的 sshd 只在 NAT 地址上，局域网设备够不到；补法是让 Windows 把 2222 端口让出来。两种状态互斥，客户端命令相同：
+
+| 状态 | 谁在 2222 上 | 命令 | 代价 |
+| --- | --- | --- | --- |
+| **现在可用**（无需重启） | `netsh interface portproxy` 0.0.0.0:2222 → 127.0.0.1:22，再由 wslrelay 转发进 WSL 的 sshd | `scripts\expose-signer-portproxy.ps1`（管理员） | WSL 的 sshd 由 wslrelay 提供回环 22，地址稳定；重启后仍有效 |
+| 重启之后 | Windows 自带的 `sshd`（`OpenSSH.Server` 能力，安装时提示需要重启） | `scripts\expose-signer-tunnel.ps1`（管理员，默认 `-ListenPort 2222`） | 必须用 2222 而不是 22：WSL 的 wslrelay 已占住回环 22 |
+
+客户端（macOS / Linux / Android·Termux）：
+
+```bash
+ssh -p 2222 -N -L 18081:127.0.0.1:8080 Neoluna@192.168.2.6
+# acidify.signer.url = "http://127.0.0.1:18081/"
+```
+
+**实测记录**（12:29，从 WSL 冒充“另一台设备”连 `192.168.2.6:2222`）：
+
+```
+ssh -p 2222 -i neoluna_signer -N -f -L 18081:127.0.0.1:8080 Neoluna@192.168.2.6
+GET http://127.0.0.1:18081/health  (Bearer)
+-> 200 {"ready":true,"version":"3.2.35-54395","module_sha256":"dc5209e2…328",…}
+ssh -p 2222 … 'echo hop ok: $(hostname) $(id -un)'
+-> hop ok: Monlt11 Neoluna
+```
+
+也就是说：设备 → Windows 2222（防火墙只放行本地子网）→ WSL sshd（只认我们那把隧道密钥）→ 签名服务的回环 8080。**签名服务本身始终没有离开回环**，隔离一行没改。
